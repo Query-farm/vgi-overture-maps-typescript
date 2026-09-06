@@ -75,8 +75,10 @@ worker. Feature entities expose useful scalar properties, a `feature_count` meas
 bounded spatial dimensions `bbox_xmin`, `bbox_xmax`, `bbox_ymin`, and `bbox_ymax`; GERS registry and
 changelog entities use the more accurate `record_count` measure name.
 
-The bounding-box members use explicit semantic `column_path` arrays such as `["bbox", "xmin"]`,
-which compile to DuckDB struct access like `bbox.xmin`. A semantic request must
+The bounding-box members use a shared member template for their common
+dimension type, WGS84 `deg` unit, and hidden status. Each expanded member keeps
+an explicit semantic `column_path` such as `["bbox", "xmin"]`, which compiles
+to DuckDB struct access like `bbox.xmin`. A semantic request must
 filter all four, exactly like direct SQL, so compilation cannot accidentally turn a local question
 into an unbounded Overture scan. Units use UCUM-compatible spellings where applicable: `deg` for
 WGS84 coordinates, `m` for heights/elevation/depth, and `1` for counts and dimensionless values.
@@ -136,7 +138,9 @@ in direct SQL or in a future typed expression operator.
 
 The fixed-schema `gers.changelog_at(release)` table macro is also a semantic entity named
 `historical_changelog`. Its `release` argument is exposed as a required scalar semantic parameter,
-and its measure is `record_count`. `bridge_for` remains intentionally outside the semantic model:
+and its measure is `record_count`. DuckDB currently discovers untyped macro parameters as `"NULL"`,
+so the release is not also exposed as a typed parameter-backed output dimension. `bridge_for`
+remains intentionally outside the semantic model:
 its complete output contract and defensible row grain need to be established before agents should
 treat it as governed rather than ordinary SQL.
 

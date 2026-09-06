@@ -11,6 +11,14 @@ type SemanticMember = Record<string, unknown> & {
   kind: "identifier" | "dimension" | "measure";
 };
 
+type SemanticMemberTemplate = {
+  template_id: string;
+  template: Record<string, unknown>;
+  members: Array<Record<string, unknown> & { member_id: string }>;
+};
+
+type SemanticEntry = SemanticMember | SemanticMemberTemplate;
+
 type PhysicalField = { name: string; type: unknown };
 
 type SemanticOptions = {
@@ -82,7 +90,7 @@ const TYPE_MAP: Record<string, string> = {
 
 const NESTED_MEMBERS: Record<
   string,
-  Array<Omit<SemanticMember, "kind"> & { kind?: "dimension" }>
+  Array<Record<string, unknown> & { member_id: string; kind?: "dimension" }>
 > = {
   names: [
     {
@@ -96,36 +104,24 @@ const NESTED_MEMBERS: Record<
     {
       member_id: "bbox_xmin",
       column_path: ["bbox", "xmin"],
-      data_type: "DOUBLE",
-      unit: "deg",
-      hidden: true,
       description:
         "Minimum longitude of the feature bounding box in WGS84 degrees.",
     },
     {
       member_id: "bbox_xmax",
       column_path: ["bbox", "xmax"],
-      data_type: "DOUBLE",
-      unit: "deg",
-      hidden: true,
       description:
         "Maximum longitude of the feature bounding box in WGS84 degrees.",
     },
     {
       member_id: "bbox_ymin",
       column_path: ["bbox", "ymin"],
-      data_type: "DOUBLE",
-      unit: "deg",
-      hidden: true,
       description:
         "Minimum latitude of the feature bounding box in WGS84 degrees.",
     },
     {
       member_id: "bbox_ymax",
       column_path: ["bbox", "ymax"],
-      data_type: "DOUBLE",
-      unit: "deg",
-      hidden: true,
       description:
         "Maximum latitude of the feature bounding box in WGS84 degrees.",
     },
@@ -434,7 +430,7 @@ export function overtureSemanticTags(
   options: SemanticOptions = {},
 ): Record<string, string> {
   const entityId = options.entityId ?? featureType;
-  const members: SemanticMember[] = [
+  const members: SemanticEntry[] = [
     {
       member_id: "id",
       kind: "identifier",
@@ -452,8 +448,22 @@ export function overtureSemanticTags(
       members.push({ ...SPECIAL_MEMBERS[field.name] });
     const member = scalarMember(field, comments[field.name]);
     if (member) members.push(member);
-    for (const nested of NESTED_MEMBERS[field.name] ?? []) {
-      members.push({ ...nested, kind: "dimension" } as SemanticMember);
+    const nestedMembers = NESTED_MEMBERS[field.name] ?? [];
+    if (field.name === "bbox" && nestedMembers.length) {
+      members.push({
+        template_id: "bounding_box_dimensions",
+        template: {
+          kind: "dimension",
+          data_type: "DOUBLE",
+          unit: "deg",
+          hidden: true,
+        },
+        members: nestedMembers,
+      });
+    } else {
+      for (const nested of nestedMembers) {
+        members.push({ ...nested, kind: "dimension" } as SemanticMember);
+      }
     }
   }
 
@@ -469,7 +479,7 @@ export function overtureSemanticTags(
   });
 
   for (const measure of MEASURES[`${theme}/${featureType}`] ?? []) {
-    if (!members.some((member) => member.member_id === measure.member))
+    if (!members.some((member) => "member_id" in member && member.member_id === measure.member))
       continue;
     members.push({
       member_id: measure.id,

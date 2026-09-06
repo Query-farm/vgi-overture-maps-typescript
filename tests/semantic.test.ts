@@ -13,6 +13,9 @@ type Member = {
   member?: string;
   additivity?: string;
   hidden?: boolean;
+  template_id?: string;
+  template?: Record<string, unknown>;
+  members?: Member[];
 };
 
 const tables = overtureCatalog.schemas.flatMap((schema) =>
@@ -23,7 +26,17 @@ function members(schema: string, name: string): Member[] {
   const table = tables.find(
     (item) => item.schema === schema && item.table.name === name,
   )!.table;
-  return JSON.parse(table.tags!["vgi.semantic_members"]!) as Member[];
+  return expand(JSON.parse(table.tags!["vgi.semantic_members"]!) as Member[]);
+}
+
+function expand(packed: Member[]): Member[] {
+  return packed.flatMap((item) =>
+    item.template_id
+      ? item.members!.map(
+          (member) => ({ ...item.template, ...member }) as Member,
+        )
+      : [item],
+  );
 }
 
 describe("Overture semantic model", () => {
@@ -37,9 +50,7 @@ describe("Overture semantic model", () => {
       const entity = JSON.parse(table.tags!["vgi.semantic_entity"]!);
       expect(entity.entity_id).toBe(table.name);
       expect(entity.grain).toEqual(["id"]);
-      const modeled = JSON.parse(
-        table.tags!["vgi.semantic_members"]!,
-      ) as Member[];
+      const modeled = members(schema, table.name);
       expect(modeled.find((member) => member.member_id === "id")?.kind).toBe(
         "identifier",
       );
@@ -72,6 +83,27 @@ describe("Overture semantic model", () => {
         });
       }
     }
+  });
+
+  test("packs repeated bounding-box dimensions as a member template", () => {
+    const table = tables.find((item) => item.table.name === "building")!.table;
+    const packed = JSON.parse(table.tags!["vgi.semantic_members"]!) as Member[];
+    expect(
+      packed.find((member) => member.template_id === "bounding_box_dimensions"),
+    ).toMatchObject({
+      template: {
+        kind: "dimension",
+        data_type: "DOUBLE",
+        unit: "deg",
+        hidden: true,
+      },
+      members: expect.arrayContaining([
+        expect.objectContaining({
+          member_id: "bbox_xmin",
+          column_path: ["bbox", "xmin"],
+        }),
+      ]),
+    });
   });
 
   test("uses physical units and conservative aggregate semantics", () => {
@@ -195,7 +227,10 @@ describe("Overture semantic model", () => {
         expect.objectContaining({ name: "bbox", type: expect.stringContaining("STRUCT") }),
       ]),
     );
-    expect(JSON.parse(macro.tags!["vgi.semantic_members"]!)).toEqual(
+    const macroMembers = expand(
+      JSON.parse(macro.tags!["vgi.semantic_members"]!) as Member[],
+    );
+    expect(macroMembers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ member_id: "record_count" }),
       ]),
