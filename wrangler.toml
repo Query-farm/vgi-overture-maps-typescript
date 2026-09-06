@@ -1,0 +1,15 @@
+name = "vgi-overture"
+main = "src/bin/cf.ts"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+
+# vgi >=0.29.0 imports node:async_hooks (src/http/fetch.ts). nodejs_compat
+# polyfills it so that code path doesn't throw at runtime on workerd.
+
+# The frozen Overture schemas (overture_schemas.json) ride along as a bundled
+# JSON import, so the edge Worker needs no filesystem and no S3 access — it
+# serves catalog metadata only, and every scan runs on the caller's DuckDB.
+
+# VGI_SIGNING_KEY is a Wrangler secret (see: wrangler secret put VGI_SIGNING_KEY).
+# It seals the per-request state tokens; a stable value is required because
+# Workers isolates don't share in-memory state.

@@ -1,0 +1,86 @@
+# name: test/sql/overture_places.test
+# description: Overture places Table reads GeoParquet from S3 with enforced four-corner bbox
+# group: [vgi_overture]
+
+set ignore_error_messages __never_matches__
+
+require-env VGI_OVERTURE_WORKER
+
+require vgi
+
+require parquet
+
+require httpfs
+
+statement ok
+SET s3_region='us-west-2';
+
+statement ok
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION '${VGI_OVERTURE_WORKER}');
+
+# ============================================================================
+# Negative: no bbox filter → BinderException listing all four corners.
+# ============================================================================
+
+statement error
+SELECT * FROM overture.places.place;
+----
+requires WHERE filters on: bbox.xmin, bbox.xmax, bbox.ymin, bbox.ymax
+
+# Negative: only one corner present → exception. Different DuckDB builds (the
+# standalone `haybarn` shell vs the in-tree `unittest` runner) detect
+# pushed-down struct filters at slightly different points in the bind, so the
+# `Missing:` list may include `bbox.xmin` even when the WHERE references it.
+# The semantic guarantee is "the scan was rejected for missing bbox filters",
+# which we assert on the stable prefix.
+statement error
+SELECT * FROM overture.places.place WHERE bbox.xmin < 4.92;
+----
+requires WHERE filters on: bbox.xmin, bbox.xmax, bbox.ymin, bbox.ymax
+
+# Negative: only two corners present → same shape.
+statement error
+SELECT * FROM overture.places.place
+WHERE bbox.xmin < 4.92 AND bbox.ymin < 52.39;
+----
+requires WHERE filters on: bbox.xmin, bbox.xmax, bbox.ymin, bbox.ymax
+
+# ============================================================================
+# Positive: all four corners → query runs against real S3.
+# ============================================================================
+
+# A tiny Amsterdam-centre bbox keeps the parquet read small. Native GeoParquet
+# row-group pruning (struct column stats on bbox) happens client-side.
+query I
+SELECT count(*) FROM (
+  SELECT 1 FROM overture.places.place
+  WHERE bbox.xmin BETWEEN 4.85 AND 4.92
+    AND bbox.xmax BETWEEN 4.85 AND 4.92
+    AND bbox.ymin BETWEEN 52.36 AND 52.39
+    AND bbox.ymax BETWEEN 52.36 AND 52.39
+  LIMIT 1
+);
+----
+1
+
+# names/categories structs and the GERS id come through. We deliberately avoid
+# touching `geometry` here: pyarrow.parquet.read_schema declares it as BLOB
+# but the client's `read_parquet` may auto-convert it to GEOMETRY('OGC:CRS84')
+# if the spatial extension is loaded, and the catalog Table's declared schema
+# can't represent DuckDB's GEOMETRY type via Arrow. Querying non-geometry
+# columns avoids the mismatch; callers needing geometry can wrap with
+# `ST_AsWKB(geometry)` after enabling spatial.
+query T
+SELECT CASE WHEN id IS NOT NULL AND names IS NOT NULL THEN 'ok' ELSE 'missing' END
+FROM overture.places.place
+WHERE bbox.xmin BETWEEN 4.85 AND 4.92
+  AND bbox.xmax BETWEEN 4.85 AND 4.92
+  AND bbox.ymin BETWEEN 52.36 AND 52.39
+  AND bbox.ymax BETWEEN 52.36 AND 52.39
+  AND names.primary IS NOT NULL
+LIMIT 1;
+----
+ok
+
+statement ok
+DETACH overture;

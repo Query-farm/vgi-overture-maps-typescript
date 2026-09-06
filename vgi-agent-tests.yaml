@@ -1,0 +1,151 @@
+# Private graders for vgi-lint simulate / semantic-simulate. The worker only
+# publishes task names and prompts. Representative bounded tasks require the
+# governed semantic compiler; spatial joins and table macros remain SQL tasks.
+tasks:
+  - name: food_poi_count
+    reference_sql: >-
+      SELECT count(*) AS n_food_pois FROM overture.places.place
+      WHERE basic_category IN ('restaurant', 'cafe') AND confidence >= 0.5
+        AND bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+    required_tools: [query_semantic_model]
+
+  - name: top_place_category
+    reference_sql: >-
+      SELECT basic_category AS category, count(*) AS n_places
+      FROM overture.places.place
+      WHERE confidence >= 0.5
+        AND bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+      GROUP BY category ORDER BY n_places DESC, category LIMIT 1
+    required_tools: [query_semantic_model]
+
+  - name: restaurants_in_chinatown
+    reference_sql: >-
+      SELECT count(*) AS n_restaurants
+      FROM overture.divisions.division_area da
+      JOIN overture.places.place p ON ST_Contains(da.geometry, p.geometry)
+      WHERE da.subtype = 'neighborhood' AND da.names.primary = 'Chinatown'
+        AND da.bbox.xmin BETWEEN 4.88 AND 4.91 AND da.bbox.xmax BETWEEN 4.88 AND 4.91
+        AND da.bbox.ymin BETWEEN 52.36 AND 52.38 AND da.bbox.ymax BETWEEN 52.36 AND 52.38
+        AND p.basic_category = 'restaurant' AND p.confidence >= 0.5
+        AND p.bbox.xmin BETWEEN 4.88 AND 4.91 AND p.bbox.xmax BETWEEN 4.88 AND 4.91
+        AND p.bbox.ymin BETWEEN 52.36 AND 52.38 AND p.bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: addresses_in_chinatown
+    reference_sql: >-
+      SELECT count(*) AS n_addresses
+      FROM overture.divisions.division_area da
+      JOIN overture.addresses.address a ON ST_Contains(da.geometry, a.geometry)
+      WHERE da.subtype = 'neighborhood' AND da.names.primary = 'Chinatown'
+        AND da.bbox.xmin BETWEEN 4.88 AND 4.91 AND da.bbox.xmax BETWEEN 4.88 AND 4.91
+        AND da.bbox.ymin BETWEEN 52.36 AND 52.38 AND da.bbox.ymax BETWEEN 52.36 AND 52.38
+        AND a.bbox.xmin BETWEEN 4.88 AND 4.91 AND a.bbox.xmax BETWEEN 4.88 AND 4.91
+        AND a.bbox.ymin BETWEEN 52.36 AND 52.38 AND a.bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: overture_read_places_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.main.overture_read('places', 'place')
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: division_points_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.divisions.division
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+    required_tools: [query_semantic_model]
+
+  - name: road_connectors_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.transportation.connector
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: water_features_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.base.water
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: infrastructure_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.base.infrastructure
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: road_segments_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.transportation.segment
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: buildings_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.buildings.building
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+    required_tools: [query_semantic_model]
+
+  - name: land_features_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.base.land
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: land_use_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.base.land_use
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: building_parts_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.buildings.building_part
+      WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+
+  - name: land_cover_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.base.land_cover
+      WHERE bbox.xmin BETWEEN 4.95 AND 5.05 AND bbox.xmax BETWEEN 4.95 AND 5.05
+        AND bbox.ymin BETWEEN 52.42 AND 52.5 AND bbox.ymax BETWEEN 52.42 AND 52.5
+
+  - name: division_boundaries_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.divisions.division_boundary
+      WHERE bbox.xmin BETWEEN 4.7 AND 5.2 AND bbox.xmax BETWEEN 4.7 AND 5.2
+        AND bbox.ymin BETWEEN 52.2 AND 52.6 AND bbox.ymax BETWEEN 52.2 AND 52.6
+
+  - name: gers_id_lifecycle
+    reference_sql: >-
+      SELECT first_seen, last_seen FROM overture.gers.registry
+      WHERE id = 'fea28f69-7afa-460c-b270-61ef74cd340c'
+    required_tools: [query_semantic_model]
+
+  - name: gers_changelog_added_places
+    reference_sql: >-
+      SELECT count(*) AS n_added FROM overture.gers.changelog
+      WHERE change_type = 'added' AND theme = 'places'
+        AND bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
+        AND bbox.ymin BETWEEN 52.36 AND 52.38 AND bbox.ymax BETWEEN 52.36 AND 52.38
+    required_tools: [query_semantic_model]
+
+  - name: gers_changelog_older_release
+    reference_sql: >-
+      SELECT count(*) AS n_removed
+      FROM overture.gers.changelog_at('2026-06-17.0')
+      WHERE theme = 'divisions' AND change_type = 'removed'
+
+  - name: gers_bridge_partition
+    reference_sql: >-
+      SELECT count(*) > 0 AS has_rows
+      FROM (SELECT id FROM overture.gers.bridge_for(
+        'OpenStreetMap', 'buildings', 'building'
+      ) LIMIT 1)
+
+  - name: bathymetry_count
+    reference_sql: >-
+      SELECT count(*) AS n FROM overture.base.bathymetry
+      WHERE bbox.xmin BETWEEN -26 AND -23 AND bbox.xmax BETWEEN -26 AND -23
+        AND bbox.ymin BETWEEN 13 AND 16 AND bbox.ymax BETWEEN 13 AND 16

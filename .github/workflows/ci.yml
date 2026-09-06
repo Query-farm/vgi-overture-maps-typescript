@@ -1,0 +1,61 @@
+# Copyright 2026 Query Farm LLC - https://query.farm
+#
+# Two gates:
+#   1. typecheck + the offline unit suite (bun) — catalog shape, tags, required
+#      filters, scan delegation. No network.
+#   2. metadata quality: the vgi-lint catalog linter against the live stdio
+#      worker, failing on any finding (info and up).
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Typecheck & unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bunx tsc -p tsconfig.json --noEmit
+
+      - name: Unit tests
+        run: bun test tests/
+
+  metadata-quality:
+    name: Metadata quality (vgi-lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install --frozen-lockfile
+
+      - name: vgi-lint
+        uses: Query-farm/vgi-lint-check@v1
+        with:
+          location: "bun run ${{ github.workspace }}/src/bin/worker.ts"
+          fail-on: info

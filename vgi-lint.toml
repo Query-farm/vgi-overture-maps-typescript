@@ -1,0 +1,21 @@
+# vgi-lint-check configuration for the Overture worker.
+# Discovered automatically when vgi-lint runs from the repo root (the CI action's
+# working-directory). See TAGS.md / RULES.md in Query-farm/vgi-lint-check.
+
+[tool.vgi-lint-check.per_object]
+# VGI513 (macro-demonstrated-on-input) wants an example that feeds the macro a
+# column/expression rather than only literal constants. It does not apply to
+# overture_read: its arguments are Overture *partition names* (theme / type /
+# release) that are inherently string literals — you cannot feed a column as a
+# theme name. There is also no way to attach machine-readable choices to a macro
+# parameter in vgi-python, so the values are documented as discoverable by
+# listing the catalog's schemas/tables instead.
+"overture.main.overture_read" = { ignore = [{ code = "VGI513", kind = "domain-exemption", reason = "VGI513 (macro-demonstrated-on-input) wants an example that feeds the macro a column/expression rather than only literal constants. It does not apply to overture_read: its arguments are Overture *partition names* (theme / type / release) that are inherently string literals — you cannot feed a colu..." }] }
+
+# VGI513 (macro-demonstrated-on-input) on the GERS release macros, for the same
+# structural reason as overture_read: their arguments are Overture *partition
+# names* (a release stamp, a dataset/theme/type directory), which are inherently
+# string literals — there is no column you could feed in, and vgi macros cannot
+# carry machine-readable arg choices.
+"overture.gers.changelog_at" = { ignore = [{ code = "VGI513", kind = "domain-exemption", reason = "changelog_at's only argument is an Overture release stamp — a partition name, not a value that can come from a column, so an example feeding it a column cannot exist." }] }
+"overture.gers.bridge_for" = { ignore = [{ code = "VGI513", kind = "domain-exemption", reason = "bridge_for's arguments are Overture bridge-file partition names (dataset/theme/type plus a release stamp), which are inherently literals — you cannot pass a column as a partition directory name." }] }

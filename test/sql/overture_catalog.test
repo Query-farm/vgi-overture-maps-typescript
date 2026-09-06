@@ -1,0 +1,81 @@
+# name: test/sql/overture_catalog.test
+# description: Overture catalog metadata (no S3 access — pure worker RPC)
+# group: [vgi_overture]
+
+set ignore_error_messages __never_matches__
+
+require-env VGI_OVERTURE_WORKER
+
+require vgi
+
+require json
+
+# The VGI *HTTP* transport itself needs httpfs client-side (the unittest
+# binary does not auto-load extensions), so require it even though this file
+# reads no S3 — otherwise the run silently skips under `make test-http`.
+
+require httpfs
+
+statement ok
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION '${VGI_OVERTURE_WORKER}');
+
+# 6 theme schemas + `gers` (identity/provenance) + `main` (the overture_read macro).
+query I
+SELECT count(*) FROM information_schema.schemata WHERE catalog_name = 'overture';
+----
+8
+
+# The default schema is `places`.
+query T
+SELECT schema_name FROM information_schema.schemata
+WHERE catalog_name = 'overture' AND schema_name = 'places';
+----
+places
+
+# 15 themed Tables (one per Overture type) + 2 GERS Tables. Bridge files are a
+# macro, not a Table — a fixed scan URL could not be narrowed by a WHERE clause.
+query I
+SELECT count(*) FROM information_schema.tables
+WHERE table_catalog = 'overture' AND table_schema NOT IN ('main', 'information_schema');
+----
+17
+
+# The GERS schema holds registry + changelog.
+query T
+SELECT table_name FROM information_schema.tables
+WHERE table_catalog = 'overture' AND table_schema = 'gers' ORDER BY table_name;
+----
+changelog
+registry
+
+# The `place` Table is in the `places` schema.
+query T
+SELECT table_name FROM information_schema.tables
+WHERE table_catalog = 'overture' AND table_schema = 'places';
+----
+place
+
+# Semantic identity is independent of the runtime attachment alias.
+query T
+SELECT json_extract_string(tags['vgi.semantic_catalog'], '$.catalog_id')
+FROM duckdb_databases() WHERE database_name = 'overture';
+----
+farm.query.overture_maps
+
+# Every physical table is a semantic entity at its stable GERS id grain.
+query I
+SELECT count(*) FROM duckdb_tables()
+WHERE database_name = 'overture' AND tags['vgi.semantic_entity'] IS NOT NULL;
+----
+17
+
+query TT
+SELECT json_extract_string(tags['vgi.semantic_entity'], '$.entity_id'),
+       json_extract_string(tags['vgi.semantic_entity'], '$.grain[0]')
+FROM duckdb_tables()
+WHERE database_name = 'overture' AND schema_name = 'places' AND table_name = 'place';
+----
+place	id
+
+statement ok
+DETACH overture;

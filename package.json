@@ -1,0 +1,30 @@
+{
+  "name": "vgi-overture-maps",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "bunx tsc -p tsconfig.json --noEmit",
+    "typecheck": "bunx tsc -p tsconfig.json --noEmit",
+    "test": "bun test tests/",
+    "worker": "bun run src/bin/worker.ts",
+    "serve": "bun run src/bin/serve.ts",
+    "freeze-schemas": "bun run scripts/freeze-schemas.ts",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@query-farm/apache-arrow": "^21.1.1",
+    "@query-farm/vgi-rpc": "^0.22.0",
+    "jose": "^6.2.10",
+    "vgi": "npm:@query-farm/vgi@^0.29.0",
+    "vgi-rpc": "npm:@query-farm/vgi-rpc@^0.22.0"
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "^1.5.5-r.4",
+    "@types/bun": "latest",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.127.0"
+  }
+}

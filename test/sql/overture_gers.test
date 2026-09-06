@@ -1,0 +1,62 @@
+# name: test/sql/overture_gers.test
+# description: GERS identity tables — CNF required filters, and a real id lookup
+# group: [vgi_overture]
+
+set ignore_error_messages __never_matches__
+
+require-env VGI_OVERTURE_WORKER
+
+require vgi
+
+require parquet
+
+require httpfs
+
+statement ok
+SET s3_region='us-west-2';
+
+statement ok
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION '${VGI_OVERTURE_WORKER}');
+
+# ============================================================================
+# The required filters are CNF: (id OR xmin) AND (id OR xmax) AND (id OR ymin)
+# AND (id OR ymax). An unbounded scan is rejected at bind time, before any byte
+# of the ~3-billion-row registry is read.
+# ============================================================================
+
+statement error
+SELECT * FROM overture.gers.registry;
+----
+requires WHERE filters on: one of (id, bbox.xmin)
+
+statement error
+SELECT * FROM overture.gers.changelog;
+----
+requires WHERE filters on: one of (id, bbox.xmin)
+
+# A partial bbox is still unbounded — the ymin/ymax groups are unsatisfied.
+statement error
+SELECT * FROM overture.gers.registry WHERE bbox.xmin > 4.0 AND bbox.xmax < 5.0;
+----
+requires WHERE filters on:
+
+# ============================================================================
+# Positive: an `id` filter alone satisfies all four OR-groups at once. The
+# registry's row groups tile the id space in sorted order, so this prunes to a
+# single row group rather than scanning the table.
+# ============================================================================
+
+query TT
+SELECT first_seen, last_seen FROM overture.gers.registry
+WHERE id = 'fea28f69-7afa-460c-b270-61ef74cd340c';
+----
+2025-06-25.0	2026-08-19.0
+
+# Bridge files are deliberately NOT a table.
+statement error
+SELECT * FROM overture.gers.bridge WHERE id = 'fea28f69-7afa-460c-b270-61ef74cd340c';
+----
+Table with name bridge does not exist
+
+statement ok
+DETACH overture;

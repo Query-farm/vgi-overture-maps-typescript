@@ -1,0 +1,33 @@
+# name: test/sql/overture_read_macro.test
+# description: Generic overture_read(theme, type) table macro reads from S3
+# group: [vgi_overture]
+
+set ignore_error_messages __never_matches__
+
+require-env VGI_OVERTURE_WORKER
+
+require vgi
+
+require parquet
+
+require httpfs
+
+statement ok
+SET s3_region='us-west-2';
+
+statement ok
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION '${VGI_OVERTURE_WORKER}');
+
+# Reach the buildings theme through the generic macro (default release), with the
+# bbox predicate pushed down into read_parquet.
+query I
+SELECT count(*) FROM (
+  SELECT 1 FROM overture.main.overture_read('buildings', 'building')
+  WHERE bbox.xmin BETWEEN 4.88 AND 4.90 AND bbox.ymin BETWEEN 52.36 AND 52.38
+  LIMIT 1
+);
+----
+1
+
+statement ok
+DETACH overture;

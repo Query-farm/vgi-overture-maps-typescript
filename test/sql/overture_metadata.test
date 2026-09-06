@@ -1,0 +1,67 @@
+# name: test/sql/overture_metadata.test
+# description: Column-level metadata: geoarrow-tagged geometry binds as GEOMETRY, column comments surface
+# group: [vgi_overture]
+
+set ignore_error_messages __never_matches__
+
+require-env VGI_OVERTURE_WORKER
+
+require vgi
+
+# The VGI *HTTP* transport itself needs httpfs client-side (the unittest
+# binary does not auto-load extensions), so require it even though this file
+# reads no S3 — otherwise the run silently skips under `make test-http`.
+
+require httpfs
+
+statement ok
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION '${VGI_OVERTURE_WORKER}');
+
+# The catalog tags the `geometry` field with ARROW:extension:name=geoarrow.wkb
+# (+ crs), so the VGI extension's extension-aware Arrow->LogicalType conversion
+# resolves it to the core GEOMETRY type — matching what read_parquet's native
+# bind produces, so the declared and native types agree. No spatial extension
+# needed: GEOMETRY is core since DuckDB 1.5.
+
+query T
+SELECT data_type FROM information_schema.columns
+WHERE table_catalog = 'overture' AND table_schema = 'places'
+  AND table_name = 'place' AND column_name = 'geometry';
+----
+GEOMETRY('OGC:CRS84')
+
+# Geometry shape is documented per type in the column comment.
+query T
+SELECT comment LIKE 'Point geometry%' FROM duckdb_columns()
+WHERE database_name = 'overture' AND schema_name = 'places'
+  AND table_name = 'place' AND column_name = 'geometry';
+----
+true
+
+query T
+SELECT comment LIKE 'Polygon geometry%' FROM duckdb_columns()
+WHERE database_name = 'overture' AND schema_name = 'buildings'
+  AND table_name = 'building' AND column_name = 'geometry';
+----
+true
+
+# Per-column comments reach duckdb_columns() / DESCRIBE / BI tools.
+query TT
+SELECT column_name, comment FROM duckdb_columns()
+WHERE database_name = 'overture' AND schema_name = 'places'
+  AND table_name = 'place' AND column_name = 'id';
+----
+id	Stable GERS (Global Entity Reference System) identifier for this feature.
+
+# The two trailing Hive-partition columns read_parquet appends are declared
+# last, matching the native bind's output order exactly.
+query TT
+SELECT column_name, data_type FROM information_schema.columns
+WHERE table_catalog = 'overture' AND table_schema = 'places' AND table_name = 'place'
+ORDER BY ordinal_position DESC LIMIT 2;
+----
+type	VARCHAR
+theme	VARCHAR
+
+statement ok
+DETACH overture;
