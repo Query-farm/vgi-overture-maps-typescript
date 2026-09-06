@@ -4,6 +4,8 @@
 // nested STRUCT fields. Relationship predicates are typed semantic operations;
 // no relationship metadata embeds raw SQL.
 
+import { TypeId, type VgiDataType } from "vgi/worker-cf";
+
 export const SEMANTIC_CATALOG_ID = "farm.query.overture_maps";
 
 type SemanticMember = Record<string, unknown> & {
@@ -87,6 +89,72 @@ const TYPE_MAP: Record<string, string> = {
   Int32: "INTEGER",
   Bool: "BOOLEAN",
 };
+
+function physicalTypeName(value: unknown): string | null {
+  const textual = TYPE_MAP[String(value)];
+  if (textual) return textual;
+
+  const type = value as VgiDataType & {
+    bitWidth?: number;
+    isSigned?: boolean;
+    signed?: boolean;
+    precision?: number;
+    children?: Array<{ name: string; type: VgiDataType }>;
+  };
+  if (typeof type?.typeId !== "number") return null;
+  switch (type.typeId) {
+    case TypeId.Utf8:
+    case TypeId.LargeUtf8:
+      return "VARCHAR";
+    case TypeId.Bool:
+      return "BOOLEAN";
+    case TypeId.Float:
+      return type.precision === 2 ? "DOUBLE" : "REAL";
+    case TypeId.Int: {
+      const unsigned = (type.isSigned ?? type.signed ?? true) === false;
+      const prefix = unsigned ? "U" : "";
+      if (type.bitWidth === 8) return `${prefix}TINYINT`;
+      if (type.bitWidth === 16) return `${prefix}SMALLINT`;
+      if (type.bitWidth === 32) return `${prefix}INTEGER`;
+      if (type.bitWidth === 64) return `${prefix}BIGINT`;
+      return null;
+    }
+    case TypeId.Binary:
+    case TypeId.LargeBinary:
+      return "BLOB";
+    case TypeId.List: {
+      const child = type.children?.[0];
+      const childType = child ? physicalTypeName(child.type) : null;
+      return childType ? `${childType}[]` : null;
+    }
+    case TypeId.Struct: {
+      const children = type.children ?? [];
+      const fields = children.map((child) => {
+        const childType = physicalTypeName(child.type);
+        return childType ? `${child.name} ${childType}` : null;
+      });
+      return fields.length > 0 && fields.every((field) => field !== null)
+        ? `STRUCT(${fields.join(", ")})`
+        : null;
+    }
+    default:
+      return null;
+  }
+}
+
+function scalarTypeName(value: unknown): string | null {
+  const type = value as VgiDataType;
+  if (typeof type?.typeId !== "number") return TYPE_MAP[String(value)] ?? null;
+  if (
+    type.typeId !== TypeId.Utf8 &&
+    type.typeId !== TypeId.LargeUtf8 &&
+    type.typeId !== TypeId.Bool &&
+    type.typeId !== TypeId.Float &&
+    type.typeId !== TypeId.Int
+  )
+    return null;
+  return physicalTypeName(value);
+}
 
 const NESTED_MEMBERS: Record<
   string,
@@ -405,7 +473,7 @@ function scalarMember(
   field: PhysicalField,
   description?: string,
 ): SemanticMember | null {
-  const type = TYPE_MAP[String(field.type)];
+  const type = scalarTypeName(field.type);
   if (!type || OMITTED_COLUMNS.has(field.name) || field.name === "id")
     return null;
   const memberId = COLUMN_ALIASES[field.name] ?? field.name;
@@ -532,7 +600,8 @@ export function overtureSemanticTags(
 
 function resultType(field: PhysicalField): string | null {
   const type = String(field.type);
-  if (TYPE_MAP[type]) return TYPE_MAP[type];
+  const physical = physicalTypeName(field.type);
+  if (physical) return physical;
   if (type === "List<Utf8>") return "VARCHAR[]";
   if (type.startsWith("Struct<{xmin:Float64"))
     return "STRUCT(xmin DOUBLE, xmax DOUBLE, ymin DOUBLE, ymax DOUBLE)";

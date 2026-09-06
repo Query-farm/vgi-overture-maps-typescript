@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { overtureCatalog } from "../src/catalog.js";
-import { SEMANTIC_CATALOG_ID } from "../src/semantic.js";
+import {
+  overtureResultColumns,
+  overtureSemanticTags,
+  SEMANTIC_CATALOG_ID,
+} from "../src/semantic.js";
 
 type Member = {
   member_id: string;
@@ -104,6 +108,46 @@ describe("Overture semantic model", () => {
         }),
       ]),
     });
+  });
+
+  test("normalizes workerd Flechette type objects without String(type)", () => {
+    const float64 = { typeId: 3, precision: 2 };
+    const fields = [
+      { name: "id", type: { typeId: 5 } },
+      { name: "confidence", type: float64 },
+      {
+        name: "bbox",
+        type: {
+          typeId: 13,
+          children: ["xmin", "xmax", "ymin", "ymax"].map((name) => ({
+            name,
+            type: float64,
+          })),
+        },
+      },
+    ];
+    const tags = overtureSemanticTags(
+      "places",
+      "place",
+      "Test place.",
+      fields,
+      {},
+    );
+    expect(
+      expand(JSON.parse(tags["vgi.semantic_members"]) as Member[]).find(
+        (member) => member.member_id === "confidence",
+      ),
+    ).toMatchObject({ kind: "dimension", data_type: "DOUBLE" });
+    expect(JSON.parse(overtureResultColumns(fields, {}))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "id", type: "VARCHAR" }),
+        expect.objectContaining({ name: "confidence", type: "DOUBLE" }),
+        expect.objectContaining({
+          name: "bbox",
+          type: "STRUCT(xmin DOUBLE, xmax DOUBLE, ymin DOUBLE, ymax DOUBLE)",
+        }),
+      ]),
+    );
   });
 
   test("uses physical units and conservative aggregate semantics", () => {
