@@ -67,6 +67,12 @@ const COLUMN_ALIASES: Record<string, string> = {
   type: "feature_type",
 };
 
+const CONFORMED_SCALAR_MEMBERS = new Set(["version", "theme", "feature_type"]);
+
+function conformanceId(memberId: string): string {
+  return `${SEMANTIC_CATALOG_ID}.common.${memberId}`;
+}
+
 const COLUMN_UNITS: Record<string, string> = {
   confidence: "1",
   depth: "m",
@@ -171,24 +177,28 @@ const NESTED_MEMBERS: Record<
   bbox: [
     {
       member_id: "bbox_xmin",
+      conformance_id: conformanceId("bbox_xmin"),
       column_path: ["bbox", "xmin"],
       description:
         "Minimum longitude of the feature bounding box in WGS84 degrees.",
     },
     {
       member_id: "bbox_xmax",
+      conformance_id: conformanceId("bbox_xmax"),
       column_path: ["bbox", "xmax"],
       description:
         "Maximum longitude of the feature bounding box in WGS84 degrees.",
     },
     {
       member_id: "bbox_ymin",
+      conformance_id: conformanceId("bbox_ymin"),
       column_path: ["bbox", "ymin"],
       description:
         "Minimum latitude of the feature bounding box in WGS84 degrees.",
     },
     {
       member_id: "bbox_ymax",
+      conformance_id: conformanceId("bbox_ymax"),
       column_path: ["bbox", "ymax"],
       description:
         "Maximum latitude of the feature bounding box in WGS84 degrees.",
@@ -480,6 +490,9 @@ function scalarMember(
   return {
     member_id: memberId,
     kind: "dimension",
+    ...(CONFORMED_SCALAR_MEMBERS.has(memberId)
+      ? { conformance_id: conformanceId(memberId) }
+      : {}),
     column: field.name,
     title: title(memberId),
     data_type: type,
@@ -502,6 +515,7 @@ export function overtureSemanticTags(
     {
       member_id: "id",
       kind: "identifier",
+      conformance_id: conformanceId("gers_id"),
       column: "id",
       data_type: "VARCHAR",
       title: "GERS ID",
@@ -545,6 +559,44 @@ export function overtureSemanticTags(
     title: theme === "gers" ? "Record Count" : "Feature Count",
     description: `Number of ${featureType.replaceAll("_", " ")} rows in the bounded selection.`,
   });
+
+  if (
+    theme === "places" &&
+    featureType === "place" &&
+    members.some(
+      (member) => "member_id" in member && member.member_id === "confidence",
+    )
+  ) {
+    members.push({
+      member_id: "high_confidence_feature_count",
+      kind: "measure",
+      aggregation: "count_rows",
+      filter: { member: "confidence", operator: "gte", value: 0.5 },
+      additivity: "additive",
+      unit: "1",
+      title: "High Confidence Feature Count",
+      description:
+        "Number of place rows with Overture existence confidence greater than or equal to 0.5.",
+    });
+  }
+
+  if (theme === "gers" && featureType === "changelog") {
+    for (const [changeType, titlePrefix] of [
+      ["added", "Added"],
+      ["removed", "Removed"],
+    ] as const) {
+      members.push({
+        member_id: `${changeType}_record_count`,
+        kind: "measure",
+        aggregation: "count_rows",
+        filter: { member: "change_type", operator: "eq", value: changeType },
+        additivity: "additive",
+        unit: "1",
+        title: `${titlePrefix} Record Count`,
+        description: `Number of GERS changelog rows classified as ${changeType}.`,
+      });
+    }
+  }
 
   for (const measure of MEASURES[`${theme}/${featureType}`] ?? []) {
     if (!members.some((member) => "member_id" in member && member.member_id === measure.member))

@@ -83,6 +83,16 @@ filter all four, exactly like direct SQL, so compilation cannot accidentally tur
 into an unbounded Overture scan. Units use UCUM-compatible spellings where applicable: `deg` for
 WGS84 coordinates, `m` for heights/elevation/depth, and `1` for counts and dimensionless values.
 
+The shared GERS identifier, bounding-box axes, release version, theme, and
+feature type publish stable `conformance_id` values across entities. Multi-fact
+requests can therefore align those dimensions explicitly with `branch_members`;
+matching member names alone never imply conformance. Reusable population
+measures are also modeled where the business rule is stable:
+`high_confidence_feature_count` owns `confidence >= 0.5` for places, while GERS
+changelog sources publish `added_record_count` and `removed_record_count`.
+Their literals are parameterized by the compiler and do not replace each
+source's mandatory ID or four-corner bounding-box filters.
+
 For example, save this as `request.json`:
 
 ```json

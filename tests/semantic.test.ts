@@ -13,6 +13,8 @@ type Member = {
   column?: string;
   column_path?: string[];
   unit?: string;
+  conformance_id?: string;
+  filter?: Record<string, unknown>;
   aggregation?: string;
   member?: string;
   additivity?: string;
@@ -59,6 +61,9 @@ describe("Overture semantic model", () => {
         "identifier",
       );
       expect(
+        modeled.find((member) => member.member_id === "id")?.conformance_id,
+      ).toBe("farm.query.overture_maps.common.gers_id");
+      expect(
         modeled.find(
           (member) =>
             member.member_id ===
@@ -82,6 +87,7 @@ describe("Overture semantic model", () => {
         ).toMatchObject({
           kind: "dimension",
           column_path: ["bbox", axis],
+          conformance_id: `farm.query.overture_maps.common.bbox_${axis}`,
           unit: "deg",
           hidden: true,
         });
@@ -182,6 +188,16 @@ describe("Overture semantic model", () => {
     ).toMatchObject({
       column: "basic_category",
     });
+    expect(
+      members("places", "place").find(
+        (member) => member.member_id === "high_confidence_feature_count",
+      ),
+    ).toMatchObject({
+      aggregation: "count_rows",
+      filter: { member: "confidence", operator: "gte", value: 0.5 },
+      additivity: "additive",
+      unit: "1",
+    });
   });
 
   test("publishes typed equality, repeated, spatial, and qualified GERS relationships", () => {
@@ -277,6 +293,18 @@ describe("Overture semantic model", () => {
     expect(macroMembers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ member_id: "record_count" }),
+        expect.objectContaining({
+          member_id: "added_record_count",
+          filter: { member: "change_type", operator: "eq", value: "added" },
+        }),
+        expect.objectContaining({
+          member_id: "removed_record_count",
+          filter: {
+            member: "change_type",
+            operator: "eq",
+            value: "removed",
+          },
+        }),
       ]),
     );
   });
