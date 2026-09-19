@@ -76,14 +76,14 @@ const SOURCE_URL = "https://github.com/Query-farm/vgi-overture-maps";
 // Declared foreign keys for the documented join paths (vgi-lint VGI808):
 // building_part.building_id -> building.id and division_area.division_id ->
 // division.id. The referenced table lives in another theme schema, so each
-// carries `referencedSchema` to resolve catalog-wide.
+// carries `referencedSchemaPath` to resolve catalog-wide.
 const FOREIGN_KEYS: Record<string, ForeignKeyDef[]> = {
   building_part: [
     {
       columns: ["building_id"],
       referencedTable: "building",
       referencedColumns: ["id"],
-      referencedSchema: "buildings",
+      referencedSchemaPath: ["buildings"],
     },
   ],
   division_area: [
@@ -91,7 +91,7 @@ const FOREIGN_KEYS: Record<string, ForeignKeyDef[]> = {
       columns: ["division_id"],
       referencedTable: "division",
       referencedColumns: ["id"],
-      referencedSchema: "divisions",
+      referencedSchemaPath: ["divisions"],
     },
   ],
 };
@@ -513,7 +513,7 @@ export class OvertureCatalog extends ReadOnlyCatalogInterface {
   /**
    * Delegate every table scan to client-side `read_parquet`.
    *
-   * `schemaName` carries the Overture theme; `name` carries the type. We return
+   * `schemaPath` carries the Overture theme; `name` carries the type. We return
    * the built-in `read_parquet` function with the type's S3 glob as its single
    * positional argument — the VGI extension then eagerly binds the native
    * parquet reader (with GeoParquet bbox row-group pruning) and, after
@@ -523,12 +523,13 @@ export class OvertureCatalog extends ReadOnlyCatalogInterface {
    */
   override tableScanFunctionGet(
     _attachOpaqueData: AttachOpaqueData,
-    schemaName: string,
+    schemaPath: string[],
     name: string,
     atUnit?: string,
     _atValue?: string,
     _transactionOpaqueData?: TransactionOpaqueData,
   ): unknown {
+    const schemaName = schemaPath.length === 1 ? schemaPath[0]! : schemaPath.join(".");
     if (atUnit) {
       throw new Error(
         `Table 'overture.${schemaName}.${name}' does not support time travel.`,

@@ -25,7 +25,7 @@ type Member = {
 };
 
 const tables = overtureCatalog.schemas.flatMap((schema) =>
-  (schema.tables ?? []).map((table) => ({ schema: schema.name, table })),
+  (schema.tables ?? []).map((table) => ({ schema: schema.name!, table })),
 );
 
 function members(schema: string, name: string): Member[] {

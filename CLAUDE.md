@@ -358,7 +358,7 @@ right `read_parquet` result, that the `overture_read` macro signature and defaul
 correct, that every example query carries all four bbox corners, and that the interface advertises
 the release as `resolved_data_version` rather than a semver spec.
 
-42 tests, ~150 ms. The frozen manifest is a build-time import, so this is offline by construction —
+58 tests, ~150 ms. The frozen manifest is a build-time import, so this is offline by construction —
 there is no S3 stub to install (the Python suite's `_load_schema_from_s3` monkeypatching and its
 `TestImportDiscipline` no-side-effect contract have no analogue here, because there is no S3 path to
 guard).
@@ -388,10 +388,11 @@ that reports "N skipped tests" is not a passing run.** To unmask, add
 `set ignore_error_messages __never_matches__` above the `require-env` line and re-run.
 
 The SQL files disable that broad ignore rule so a transport failure cannot masquerade as a skip.
-With the current local extension, stdio is green; Bun HTTP attach requires a worker runtime that
-advertises `VGI-Accept-Max-Response-Bytes-Support: true`. The currently pinned published TypeScript
-runtime predates that capability, so `make test-http` fails explicitly until the dependency is
-upgraded. On compatible edge deployments the response carries `x-vgi-content-encoding: gzip` with
+stdio, Bun HTTP, local `wrangler dev`, and the deployed Cloudflare Worker are all green against the
+current local extension. HTTP attach requires a worker runtime that advertises
+`VGI-Accept-Max-Response-Bytes-Support: true` and routes on the `vgi.v2` protocol name (both arrived
+with `vgi` 0.31+ / `vgi-rpc` 0.24+); `GET /health` reports the protocol name, so check it first if an
+HTTP attach 404s. On edge deployments the response carries `x-vgi-content-encoding: gzip` with
 no standard `content-encoding`, which prevents the edge from transforming it.
 
 ### Testing the Cloudflare Worker locally
@@ -438,7 +439,7 @@ required filters, macro, and scan delegation). The intentional differences:
 4. **Cloudflare Workers is a supported target** (`src/bin/cf.ts` + `wrangler.toml`), which the
    Python worker has no equivalent of. This worker suits the edge unusually well — it ships only
    metadata and touches no filesystem or network at runtime. **Deployed and verified** at
-   <https://vgi-overture.rusty-bb6.workers.dev> (`make test-cf`), 25 ms cold start, 592 KB gzip.
+   <https://vgi-overture.rusty-bb6.workers.dev> (`make test-cf`), 34 ms cold start, 722 KB gzip.
 5. **The freeze script uses DuckDB**, not pyarrow (see "Frozen schemas").
 
 ## Environment Variables

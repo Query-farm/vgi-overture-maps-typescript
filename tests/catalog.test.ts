@@ -55,8 +55,8 @@ async function allTables(): Promise<
   const { iface, handle } = await attached();
   const out: Array<{ schema: string; table: TableInfo }> = [];
   for (const schema of overtureCatalog.schemas) {
-    for (const table of await iface.schemaContentsTables(handle, schema.name)) {
-      out.push({ schema: schema.name, table });
+    for (const table of await iface.schemaContentsTables(handle, [schema.name!])) {
+      out.push({ schema: schema.name!, table });
     }
   }
   return out;
@@ -219,7 +219,7 @@ describe("required filters", () => {
 
   test("the macro is the escape hatch — macros carry no required filters", async () => {
     const { iface, handle } = await attached();
-    const macros = iface.schemaContentsMacros(handle, "main", "TABLE_MACRO");
+    const macros = iface.schemaContentsMacros(handle, ["main"], "TABLE_MACRO");
     expect(macros).toHaveLength(1);
     expect(macros[0]).not.toHaveProperty("required_filters");
   });
@@ -240,8 +240,8 @@ describe("constraints", () => {
 
   test("the documented join paths are declared as foreign keys", async () => {
     const { iface, handle } = await attached();
-    const buildings = await iface.schemaContentsTables(handle, "buildings");
-    const divisions = await iface.schemaContentsTables(handle, "divisions");
+    const buildings = await iface.schemaContentsTables(handle, ["buildings"]);
+    const divisions = await iface.schemaContentsTables(handle, ["divisions"]);
     expect(
       buildings.find((t) => t.name === "building_part")!
         .foreign_key_constraints,
@@ -309,7 +309,7 @@ describe("column comments", () => {
     const { iface, handle } = await attached();
     const byName = async (schema: string, name: string) =>
       columnComments(
-        (await iface.schemaContentsTables(handle, schema)).find(
+        (await iface.schemaContentsTables(handle, [schema])).find(
           (t) => t.name === name,
         )!,
       );
@@ -470,7 +470,7 @@ describe("metadata tags", () => {
 describe("overture_read macro", () => {
   test("signature avoids the `type` reserved word", async () => {
     const { iface, handle } = await attached();
-    const macro = iface.schemaContentsMacros(handle, "main", "TABLE_MACRO")[0]!;
+    const macro = iface.schemaContentsMacros(handle, ["main"], "TABLE_MACRO")[0]!;
     expect(macro.name).toBe("overture_read");
     expect(macro.parameters).toEqual(["theme", "feature_type", "release"]);
     expect(macro.macro_type).toBe("TABLE");
@@ -478,14 +478,14 @@ describe("overture_read macro", () => {
 
   test("release defaults to the catalog's release", async () => {
     const { iface, handle } = await attached();
-    const macro = iface.schemaContentsMacros(handle, "main", "TABLE_MACRO")[0]!;
+    const macro = iface.schemaContentsMacros(handle, ["main"], "TABLE_MACRO")[0]!;
     const defaults = deserializeBatch(macro.parameter_default_values!);
     expect(defaults.getChild("release")!.get(0)).toBe(OVERTURE_RELEASE);
   });
 
   test("definition interpolates all three parameters", async () => {
     const { iface, handle } = await attached();
-    const macro = iface.schemaContentsMacros(handle, "main", "TABLE_MACRO")[0]!;
+    const macro = iface.schemaContentsMacros(handle, ["main"], "TABLE_MACRO")[0]!;
     for (const param of ["theme", "feature_type", "release"]) {
       expect(macro.definition).toContain(param);
     }
@@ -504,7 +504,7 @@ describe("scan delegation", () => {
   test("returns read_parquet against the type's S3 glob", async () => {
     const { iface, handle } = await attached();
     for (const { theme, type } of allThemeTypes()) {
-      const result = iface.tableScanFunctionGet(handle, theme, type) as {
+      const result = iface.tableScanFunctionGet(handle, [theme], type) as {
         function_name: string;
         arguments: Uint8Array;
         required_extensions: string[];
@@ -520,7 +520,7 @@ describe("scan delegation", () => {
 
   test("dispatch is case-insensitive", async () => {
     const { iface, handle } = await attached();
-    const result = iface.tableScanFunctionGet(handle, "PLACES", "Place") as {
+    const result = iface.tableScanFunctionGet(handle, ["PLACES"], "Place") as {
       function_name: string;
     };
     expect(result.function_name).toBe("read_parquet");
@@ -528,18 +528,18 @@ describe("scan delegation", () => {
 
   test("unknown tables are rejected", async () => {
     const { iface, handle } = await attached();
-    expect(() => iface.tableScanFunctionGet(handle, "places", "nope")).toThrow(
+    expect(() => iface.tableScanFunctionGet(handle, ["places"], "nope")).toThrow(
       /Unknown Overture table/,
     );
     expect(() =>
-      iface.tableScanFunctionGet(handle, "main", "overture_read"),
+      iface.tableScanFunctionGet(handle, ["main"], "overture_read"),
     ).toThrow(/Unknown Overture table/);
   });
 
   test("time travel is rejected", async () => {
     const { iface, handle } = await attached();
     expect(() =>
-      iface.tableScanFunctionGet(handle, "places", "place", "version", "1"),
+      iface.tableScanFunctionGet(handle, ["places"], "place", "version", "1"),
     ).toThrow(/does not support time travel/);
   });
 });
@@ -626,7 +626,7 @@ describe("gers schema", () => {
     const { iface, handle } = await attached();
     const result = iface.tableScanFunctionGet(
       handle,
-      GERS_SCHEMA,
+      [GERS_SCHEMA],
       "registry",
     ) as {
       function_name: string;
@@ -645,7 +645,7 @@ describe("gers schema", () => {
     const { iface, handle } = await attached();
     const result = iface.tableScanFunctionGet(
       handle,
-      GERS_SCHEMA,
+      [GERS_SCHEMA],
       "changelog",
     ) as {
       arguments: Uint8Array;
@@ -662,14 +662,14 @@ describe("gers schema", () => {
   test("bridge is not a table — a fixed scan URL could not be narrowed", async () => {
     const { iface, handle } = await attached();
     expect(() =>
-      iface.tableScanFunctionGet(handle, GERS_SCHEMA, "bridge"),
+      iface.tableScanFunctionGet(handle, [GERS_SCHEMA], "bridge"),
     ).toThrow(/Unknown Overture table/);
   });
 
   test("bridge_for takes the partition as arguments, release defaulted", async () => {
     const { iface, handle } = await attached();
     const macro = iface
-      .schemaContentsMacros(handle, GERS_SCHEMA, "TABLE_MACRO")
+      .schemaContentsMacros(handle, [GERS_SCHEMA], "TABLE_MACRO")
       .find((m) => m.name === "bridge_for")!;
     expect(macro.parameters).toEqual([
       "dataset",
@@ -693,7 +693,7 @@ describe("gers schema", () => {
   test("changelog_at reaches releases older than the pinned one", async () => {
     const { iface, handle } = await attached();
     const macro = iface
-      .schemaContentsMacros(handle, GERS_SCHEMA, "TABLE_MACRO")
+      .schemaContentsMacros(handle, [GERS_SCHEMA], "TABLE_MACRO")
       .find((m) => m.name === "changelog_at")!;
     expect(macro.parameters).toEqual(["release"]);
     expect(macro.definition).toContain("/changelog/");

@@ -16,15 +16,15 @@
   },
   "dependencies": {
     "@query-farm/apache-arrow": "^21.1.1",
-    "@query-farm/vgi-rpc": "^0.23.0",
-    "jose": "^6.2.10",
-    "vgi": "npm:@query-farm/vgi@^0.29.0",
-    "vgi-rpc": "npm:@query-farm/vgi-rpc@^0.23.0"
+    "@query-farm/vgi-rpc": "^0.25.2",
+    "jose": "^6.2.12",
+    "vgi": "npm:@query-farm/vgi@^0.33.0",
+    "vgi-rpc": "npm:@query-farm/vgi-rpc@^0.25.2"
   },
   "devDependencies": {
-    "@duckdb/node-api": "^1.5.5-r.4",
+    "@duckdb/node-api": "^1.5.5-r.5",
     "@types/bun": "latest",
-    "typescript": "^6.0.3",
-    "wrangler": "^4.127.0"
+    "typescript": "^7.0.2",
+    "wrangler": "^4.135.0"
   }
 }
