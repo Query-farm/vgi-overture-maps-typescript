@@ -53,6 +53,7 @@ import {
 } from "./metadata.js";
 import {
   BBOX_REQUIRED_FILTERS,
+  BRIDGE_PROVIDER_LAYOUT_RELEASE,
   CATALOG_NAME,
   datasetUrl,
   DEFAULT_SCHEMA,
@@ -310,17 +311,18 @@ function gersMacros(release: string): MacroDescriptor[] {
     {
       name: "bridge_for",
       macroType: "table",
-      parameters: ["dataset", "theme", "feature_type", "release"],
+      parameters: ["provider", "theme", "feature_type", "release"],
       parameterDefaultValues: releaseDefault,
       parameterDocs: {
-        dataset:
-          "Upstream source dataset name, exactly as Overture spells it in the " +
-          "bridge-file partition path. Required: it selects the partition, which is " +
-          "what keeps the read bounded. The published set is listed in Overture's " +
-          "GERS bridge-files documentation.",
+        provider:
+          "Upstream source provider, exactly as Overture spells it in the " +
+          "bridge-file partition path, e.g. 'osm' for OpenStreetMap. Required: it " +
+          "selects the partition, which is what keeps the read bounded. Releases " +
+          `before ${BRIDGE_PROVIDER_LAYOUT_RELEASE} were partitioned by dataset display ` +
+          "name instead (e.g. 'OpenStreetMap'); pass that spelling for those releases.",
         theme:
           "Overture theme of the bridged features, e.g. 'buildings'. Matches a " +
-          "catalog schema name; not every theme is bridged by every dataset.",
+          "catalog schema name; not every theme is bridged by every provider.",
         feature_type:
           "Feature type within the theme, e.g. 'building'. Named feature_type " +
           "because type is a reserved word.",
@@ -329,11 +331,12 @@ function gersMacros(release: string): MacroDescriptor[] {
           "Bridge files retain far more history than the feature releases do.",
       },
       definition:
-        `SELECT * FROM read_parquet('${bridgeBase}/' || release || '/dataset=' || dataset || ` +
+        `SELECT * FROM read_parquet('${bridgeBase}/' || release || ` +
+        `CASE WHEN release >= '${BRIDGE_PROVIDER_LAYOUT_RELEASE}' THEN '/provider=' ELSE '/dataset=' END || provider || ` +
         "'/theme=' || theme || '/type=' || feature_type || '/*')",
       comment:
         "Crosswalk between a GERS id and the source records it was built from. Takes " +
-        "the dataset/theme/type partition as arguments so the read stays scoped to one " +
+        "the provider/theme/type partition as arguments so the read stays scoped to one " +
         "partition — bridge files are not a table precisely because a fixed URL would " +
         "force a 2,112-file scan for a single id lookup. Even scoped, a partition is " +
         "96 files whose row-group statistics for `id` span the whole `UUID` space, so " +

@@ -46,11 +46,12 @@ requires WHERE filters on:
 # single row group rather than scanning the table.
 # ============================================================================
 
-query TT
-SELECT first_seen, last_seen FROM overture.gers.registry
+# last_seen advances every release, so only first_seen is pinned.
+query T
+SELECT first_seen FROM overture.gers.registry
 WHERE id = 'fea28f69-7afa-460c-b270-61ef74cd340c';
 ----
-2025-06-25.0	2026-08-19.0
+2025-06-25.0
 
 # Bridge files are deliberately NOT a table.
 statement error

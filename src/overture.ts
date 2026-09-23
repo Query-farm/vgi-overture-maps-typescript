@@ -9,7 +9,7 @@
 // Overture publishes monthly and retains only ~60 days of releases, so bump
 // DEFAULT_OVERTURE_RELEASE periodically (or set OVERTURE_RELEASE) to avoid
 // pointing at a retired release.
-export const DEFAULT_OVERTURE_RELEASE = "2026-07-22.0";
+export const DEFAULT_OVERTURE_RELEASE = "2026-09-23.0";
 
 // `process` doesn't exist on workerd (Cloudflare); read env defensively so the
 // same module loads on Bun/Node and the edge alike.
@@ -112,7 +112,8 @@ export function allThemeTypes(): Array<{ theme: string } & ThemeType> {
 //   changelog/<release>/       what changed between two releases,
 //                              hive-partitioned theme=/type=/change_type=
 //   bridgefiles/<release>/     GERS ID <-> source-record crosswalk,
-//                              hive-partitioned dataset=/theme=/type=
+//                              hive-partitioned provider=/theme=/type=
+//                              (dataset=/theme=/type= before 2026-08-19.0)
 //
 // Worth knowing: `release/` retains only ~2 releases, while changelog and
 // bridge files retain 17+. They are therefore the only way to reason about
@@ -166,8 +167,22 @@ export function gersChangelogUrl(release: string): string {
  * row group and returns in seconds. That is why registry is a table and bridge
  * files are not: same key, opposite physical layout.
  */
-export function gersBridgeUrl(dataset: string, theme: string, featureType: string, release: string): string {
-  return `${BUCKET}/bridgefiles/${release}/dataset=${dataset}/theme=${theme}/type=${featureType}/*`;
+export function gersBridgeUrl(provider: string, theme: string, featureType: string, release: string): string {
+  return `${BUCKET}/bridgefiles/${release}/${bridgePartitionKey(release)}=${provider}/theme=${theme}/type=${featureType}/*`;
+}
+
+/**
+ * First release whose bridge files are partitioned `provider=<short name>`
+ * (`osm`, `esri`, `meta`, ...). Earlier releases use `dataset=<display name>`
+ * (`OpenStreetMap`, `Esri Community Maps`, ...), and bridge files retain 17+
+ * releases, so both layouts stay reachable. Release stamps are zero-padded
+ * dates, so plain string comparison orders them.
+ */
+export const BRIDGE_PROVIDER_LAYOUT_RELEASE = "2026-08-19.0";
+
+/** The top-level bridge-file partition key for `release`. */
+export function bridgePartitionKey(release: string): "provider" | "dataset" {
+  return release >= BRIDGE_PROVIDER_LAYOUT_RELEASE ? "provider" : "dataset";
 }
 
 /** Table names in the `gers` schema. Bridge files are a macro, not a table. */

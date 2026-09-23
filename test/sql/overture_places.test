@@ -63,7 +63,7 @@ SELECT count(*) FROM (
 ----
 1
 
-# names/categories structs and the GERS id come through. We deliberately avoid
+# names struct and the GERS id come through. We deliberately avoid
 # touching `geometry` here: pyarrow.parquet.read_schema declares it as BLOB
 # but the client's `read_parquet` may auto-convert it to GEOMETRY('OGC:CRS84')
 # if the spatial extension is loaded, and the catalog Table's declared schema

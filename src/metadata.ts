@@ -366,12 +366,12 @@ const AGENT_TEST_CASES = [
     name: "gers_bridge_partition",
     prompt:
       "Bridge files map a GERS id back to the source record it came from, one " +
-      "dataset/theme/type partition at a time. Does the OpenStreetMap partition for " +
+      "provider/theme/type partition at a time. Does the OpenStreetMap ('osm') partition for " +
       "theme 'buildings' and feature type 'building' contain any rows? Return a single " +
       "row with one boolean column named has_rows.",
     reference_sql:
       "SELECT count(*) > 0 AS has_rows FROM (SELECT id FROM " +
-      "overture.gers.bridge_for('OpenStreetMap', 'buildings', 'building') LIMIT 1)",
+      "overture.gers.bridge_for('osm', 'buildings', 'building') LIMIT 1)",
   },
   {
     name: "bathymetry_count",
@@ -461,7 +461,7 @@ export const CATALOG_TAGS: Record<string, string> = {
     ],
     [
       "Places in central Amsterdam",
-      "SELECT id, names.primary AS name, categories.primary AS category " +
+      "SELECT id, names.primary AS name, basic_category AS category " +
         `FROM overture.places.place WHERE ${AMS_BBOX} LIMIT 20`,
     ],
     [
@@ -603,15 +603,14 @@ export const SCHEMA_TAGS: Record<string, Record<string, string>> = {
     "vgi.doc_md":
       "## Places\n\nPoints of interest — businesses, landmarks, services — " +
       "with names, categories, addresses, contact info, and a `confidence` " +
-      "score. Prefer `basic_category` / `taxonomy` — the legacy `categories` " +
-      "struct is deprecated and Overture removes it in the September 2026 " +
-      "release.\n\n" +
+      "score. Categorise with `basic_category` / `taxonomy` (the legacy " +
+      "`categories` struct was removed in the September 2026 release).\n\n" +
       SESSION_MD,
     "vgi.doc_llm":
       "Overture places theme: one table, place (Point). names.primary, " +
-      "basic_category & taxonomy{primary,hierarchy[]} (legacy categories.primary " +
-      "is deprecated — removed in the September 2026 release; prefer " +
-      "basic_category), confidence in [0,1] (0 = does not exist), " +
+      "basic_category & taxonomy{primary,hierarchy[],alternates[]} (there is " +
+      "no categories column — it was removed in the September 2026 release), " +
+      "confidence in [0,1] (0 = does not exist), " +
       "operating_status in (open, temporarily_closed, permanently_closed). " +
       "Categories are an OPEN snake_case vocabulary (hundreds of values, e.g. " +
       "restaurant, cafe, hotel, bank, pharmacy) — discover with SELECT DISTINCT " +
@@ -683,10 +682,12 @@ export const SCHEMA_TAGS: Record<string, Record<string, string>> = {
       "division_boundary. changelog: per-release diff {id, bbox, columns_changed[], " +
       "change_type, theme, type}; change_type in (added, removed, data_changed, " +
       "unchanged) and is a hive partition — always filter it, 'unchanged' dominates. " +
-      "bridge_for(dataset, theme, feature_type[, release]) is a MACRO not a table — " +
-      "returns {id, record_id, update_time, between[], dataset_between[], dataset, " +
-      "theme, type} for one partition across 16 datasets (OpenStreetMap, Esri " +
-      "Community Maps, Meta Places, PinMeTo, ...); the partition args are required " +
+      "bridge_for(provider, theme, feature_type[, release]) is a MACRO not a table — " +
+      "returns {id, dataset, record_id, update_time, resource, version, between[], " +
+      "dataset_between[], provider, theme, type} for one partition across 16 " +
+      "providers (osm, esri, meta, microsoft, foursquare, pinmeto, ...; releases " +
+      "before 2026-08-19.0 take the old dataset names instead, e.g. OpenStreetMap); " +
+      "the partition args are required " +
       "because a whole-release scan reads 2112 files; even one partition is 96 files " +
       "with no usable id statistics, so filter record_id rather than id when you can. " +
       "REQUIRED FILTERS: registry and " +
@@ -706,7 +707,7 @@ export const SCHEMA_TAGS: Record<string, Record<string, string>> = {
       [
         "Which source records back a given GERS id?",
         "SELECT record_id, update_time FROM " +
-          "overture.gers.bridge_for('OpenStreetMap', 'buildings', 'building') " +
+          "overture.gers.bridge_for('osm', 'buildings', 'building') " +
           "WHERE id = '86a01290-39aa-4bfb-9574-f64e758462c3'",
       ],
     ),
@@ -768,15 +769,15 @@ export const TABLE_TAGS: Record<string, Record<string, string>> = {
   place: {
     "vgi.doc_md":
       "Points of interest with `names`, categories (`basic_category` / " +
-      "`taxonomy`, plus legacy `categories`), `addresses`, `websites` / " +
+      "`taxonomy`), `addresses`, `websites` / " +
       "`phones` / `socials`, `brand`, `confidence`, and `operating_status`.\n\n" +
       SESSION_MD,
     "vgi.doc_llm":
       "POIs (Point). names.primary; basic_category is an OPEN snake_case " +
       "vocabulary (hundreds of values, e.g. restaurant, cafe, hotel, bank, " +
-      "pharmacy) — discover with SELECT DISTINCT, do NOT guess (legacy " +
-      "categories.primary is deprecated — removed in the September 2026 " +
-      "release; prefer basic_category). taxonomy{primary,hierarchy[]}; " +
+      "pharmacy) — discover with SELECT DISTINCT, do NOT guess (there is no " +
+      "categories column — removed in the September 2026 release). " +
+      "taxonomy{primary,hierarchy[],alternates[]}; " +
       "confidence in [0,1] (0 = does " +
       "not exist); operating_status in (open, temporarily_closed, " +
       "permanently_closed); contact via websites[]/phones[]/socials[]/emails[]. " +
@@ -1444,10 +1445,9 @@ export function gersMacroTags(
               "WHERE theme = 'divisions' GROUP BY change_type ORDER BY n DESC",
           ]
         : [
-            "Source records behind one GERS id, scoped to a single partition",
-            "SELECT record_id, update_time FROM " +
-              "overture.gers.bridge_for('OpenStreetMap', 'buildings', 'building') " +
-              "WHERE id = '86a01290-39aa-4bfb-9574-f64e758462c3'",
+            "Sample the GERS id to OpenStreetMap record crosswalk for buildings",
+            "SELECT id, record_id, update_time FROM " +
+              "overture.gers.bridge_for('osm', 'buildings', 'building') LIMIT 5",
           ],
     ),
   };

@@ -672,14 +672,14 @@ describe("gers schema", () => {
       .schemaContentsMacros(handle, [GERS_SCHEMA], "TABLE_MACRO")
       .find((m) => m.name === "bridge_for")!;
     expect(macro.parameters).toEqual([
-      "dataset",
+      "provider",
       "theme",
       "feature_type",
       "release",
     ]);
     // Every partition key is interpolated into the path, which is what bounds
     // the read to one directory instead of the whole release.
-    for (const key of ["dataset=", "theme=", "type="])
+    for (const key of ["provider=", "dataset=", "theme=", "type="])
       expect(macro.definition).toContain(key);
     const defaults = deserializeBatch(macro.parameter_default_values!);
     expect(defaults.getChild("release")!.get(0)).toBe(OVERTURE_RELEASE);

@@ -18,4 +18,4 @@
 # string literals — there is no column you could feed in, and vgi macros cannot
 # carry machine-readable arg choices.
 "overture.gers.changelog_at" = { ignore = [{ code = "VGI513", kind = "domain-exemption", reason = "changelog_at's only argument is an Overture release stamp — a partition name, not a value that can come from a column, so an example feeding it a column cannot exist." }] }
-"overture.gers.bridge_for" = { ignore = [{ code = "VGI513", kind = "domain-exemption", reason = "bridge_for's arguments are Overture bridge-file partition names (dataset/theme/type plus a release stamp), which are inherently literals — you cannot pass a column as a partition directory name." }] }
+"overture.gers.bridge_for" = { ignore = [{ code = "VGI513", kind = "domain-exemption", reason = "bridge_for's arguments are Overture bridge-file partition names (provider/theme/type plus a release stamp), which are inherently literals — you cannot pass a column as a partition directory name." }] }

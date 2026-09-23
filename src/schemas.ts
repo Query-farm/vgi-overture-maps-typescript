@@ -111,7 +111,7 @@ let warnedAboutRelease = false;
  * `places/place` for the themed data, `gers/registry` and friends for the GERS
  * datasets. Geometry-tagged, and including whatever trailing Hive-partition
  * columns read_parquet appends (`theme`/`type` on the themed data, plus
- * `change_type` on the changelog and `dataset` on bridge files). The
+ * `change_type` on the changelog). The
  * catalog-declared shape must match the native bind's output exactly, or the
  * pushed-down `column_ids` / `table_filters` indices installed against the
  * marker would mis-resolve when the optimizer swaps in the real scan.

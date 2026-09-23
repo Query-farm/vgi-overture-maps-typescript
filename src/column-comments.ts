@@ -21,13 +21,14 @@ const COMMON_COLUMN_COMMENTS: Record<string, string> = {
   type: "Overture type constant (e.g. 'place', 'building').",
   sources:
     "Provenance: an array of structs [{property, dataset, license, record_id, " +
-    "update_time, confidence, between}] describing the upstream sources for this " +
+    "update_time, confidence, between, provider, resource, version}] describing " +
+    "the upstream sources for this " +
     "feature. `confidence` is a ratio in [0, 1]; `property` names the field the " +
     "entry applies to (empty = the whole feature); `between` is a [start, end] " +
-    "position ratio for a linearly-referenced span. Note `dataset` is deprecated " +
-    "as of schema v1.18.0 — it is being replaced by `provider` / `resource` / " +
-    "`version`, a breaking change scheduled for the September 2026 release. Join " +
-    "`record_id` to gers.bridge to reach the source feature.",
+    "position ratio for a linearly-referenced span. `provider` / `resource` / " +
+    "`version` identify the upstream source and supersede the deprecated " +
+    "`dataset` (still populated for compatibility). Join " +
+    "`record_id` to gers.bridge_for to reach the source feature.",
   names:
     "Names struct {primary, common, rules[]} — canonical name plus translations " +
     "and variant rules (a nested struct, not a scalar).",
@@ -65,14 +66,11 @@ const CARTOGRAPHY_COMMENT =
 const TYPE_COLUMN_COMMENTS: Record<string, Record<string, string>> = {
   // -- Places ---------------------------------------------------------------
   place: {
-    categories:
-      "Legacy category struct {primary, alternate[]}. Deprecated — Overture " +
-      "removes it in the September 2026 release; use basic_category / taxonomy instead.",
     basic_category:
       "Simplified mid-level category in snake_case (e.g. 'pizza_restaurant'), " +
-      "mapped from categories.primary; empty when categories.primary is empty.",
+      "derived from taxonomy.primary; empty when the place has no category.",
     taxonomy:
-      "Place category within the Overture taxonomy: {primary, hierarchy[], alternate[]}.",
+      "Place category within the Overture taxonomy: {primary, hierarchy[], alternates[]}.",
     brand: "Brand struct {names, wikidata_id} (a nested struct, not a scalar).",
     addresses: "Postal addresses [{freeform, locality, postcode, region, country}].",
     websites: "URLs for the place's web presence.",
@@ -340,6 +338,8 @@ export const GERS_COLUMN_COMMENTS: Record<string, Record<string, string>> = {
       "Esri feature id, and so on. Use it to go from a source record to its GERS " +
       "id, or the reverse.",
     update_time: "When the source record was last updated.",
+    resource: "The provider resource (sub-dataset) the source record came from.",
+    version: "The provider's version of the source data.",
     between:
       "For a linearly-referenced match, the [start, end] position ratio in [0, 1] " +
       "along the Overture feature that the source record corresponds to.",
@@ -347,8 +347,12 @@ export const GERS_COLUMN_COMMENTS: Record<string, Record<string, string>> = {
       "The matching [start, end] position ratio in [0, 1] along the *source* " +
       "feature. Pairs with `between` to describe a partial-geometry match.",
     dataset:
-      "Upstream source dataset name (OpenStreetMap, Esri Community Maps, Meta " +
-      "Places, PinMeTo, ...). Hive-partition column.",
+      "Upstream source dataset display name (OpenStreetMap, Esri Community Maps, " +
+      "Meta Places, PinMeTo, ...). The Hive-partition column before 2026-08-19.0; " +
+      "superseded by `provider`.",
+    provider:
+      "Upstream source provider short name (osm, esri, meta, pinmeto, ...). " +
+      "Hive-partition column from 2026-08-19.0.",
     theme: "Overture theme the entity belongs to. Hive-partition column.",
     type: "Overture feature type the entity belongs to. Hive-partition column.",
   },

@@ -175,7 +175,7 @@ GROUP BY theme, type;
 ```
 
 These require **either** an `id` filter **or** all four bbox corners. Provenance (GERS id ↔ source
-record) is a macro instead — `bridge_for('OpenStreetMap','buildings','building')` — because its
+record) is a macro instead — `bridge_for('osm','buildings','building')` — because its
 files carry no usable statistics on `id`, so the partition has to be named up front.
 
 ### Geometry

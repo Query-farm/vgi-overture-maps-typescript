@@ -203,8 +203,10 @@ matters here:
 | bridge (96 files/partition) | every row group spans the whole space — min `000000a3`, max `fffffdb1` | nothing prunes; **>4 min** |
 
 Neither has a bloom filter. So the registry is a table and bridge files are not: same key type,
-opposite physical layout. `bridge_for(dataset, theme, feature_type[, release])` interpolates the
-partition into the path, bounding the read by construction. Even so it reads all 96 files —
+opposite physical layout. `bridge_for(provider, theme, feature_type[, release])` interpolates the
+partition into the path, bounding the read by construction. The partition key is `provider=`
+(`osm`, `esri`, ...) from 2026-08-19.0 and `dataset=` (`OpenStreetMap`, ...) before it; the macro
+picks by release (`BRIDGE_PROVIDER_LAYOUT_RELEASE`). Even so it reads all 96 files —
 `record_id` is partially clustered and prunes somewhat, so prefer the source-record→GERS-id
 direction.
 
