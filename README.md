@@ -22,6 +22,9 @@ A TypeScript port of the [Python worker](https://github.com/Query-farm/vgi-overt
 [vgi-typescript](https://github.com/Query-farm/vgi-typescript). Runs on Bun (stdio + HTTP) and on
 Cloudflare Workers.
 
+Requires a VGI extension/client that supports protocol version **2.1.0**. Older
+protocol 2.0.0 clients must be upgraded before attaching to this worker.
+
 ## The worker ships no data
 
 Overture is published as GeoParquet on a public S3 bucket, and your DuckDB already knows how to read
