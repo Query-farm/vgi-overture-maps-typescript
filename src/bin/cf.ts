@@ -56,7 +56,7 @@ async function getHandler(env: Env): Promise<(req: Request) => Promise<Response>
     // Serve RPC (and GET /health) at the root, matching the Fly/Bun deployment.
     prefix: "",
     serverId: "vgi-overture-maps",
-    repositoryUrl: "https://github.com/Query-farm/vgi-overture-maps",
+    repositoryUrl: "https://github.com/Query-farm/vgi-overture-maps-typescript",
     // Required since @query-farm/vgi 0.26.0, and worth passing carefully: it
     // drives the standardized landing surface at GET / (catalog tree, Cupola
     // link, ATTACH snippet) plus the browser client at GET /vgi-client.js.

@@ -72,7 +72,7 @@ import {
   SEMANTIC_CATALOG_ID,
 } from "./semantic.js";
 
-const SOURCE_URL = "https://github.com/Query-farm/vgi-overture-maps";
+const SOURCE_URL = "https://github.com/Query-farm/vgi-overture-maps-typescript";
 
 // Declared foreign keys for the documented join paths (vgi-lint VGI808):
 // building_part.building_id -> building.id and division_area.division_id ->

@@ -6,15 +6,18 @@ set ignore_error_messages __never_matches__
 
 require-env VGI_OVERTURE_WORKER
 
-require vgi
+statement ok
+LOAD vgi;
 
-require json
+statement ok
+LOAD json;
 
 # The VGI *HTTP* transport itself needs httpfs client-side (the unittest
-# binary does not auto-load extensions), so require it even though this file
-# reads no S3 — otherwise the run silently skips under `make test-http`.
+# binary does not auto-load extensions), so load it even though this file
+# reads no S3. Explicit LOAD also fails if a required extension is missing.
 
-require httpfs
+statement ok
+LOAD httpfs;
 
 statement ok
 ATTACH 'overture' AS overture (TYPE vgi, LOCATION '${VGI_OVERTURE_WORKER}');

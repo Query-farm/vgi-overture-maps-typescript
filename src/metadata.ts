@@ -409,9 +409,9 @@ export const CATALOG_TAGS: Record<string, string> = {
   // LicenseRef (vgi-lint VGI013 accepts LicenseRef-… for custom/multi).
   "vgi.license": "LicenseRef-Overture-Per-Theme-CDLA-2.0-AND-ODbL",
   "vgi.support_contact":
-    "https://github.com/Query-farm/vgi-overture-maps/issues",
+    "https://github.com/Query-farm/vgi-overture-maps-typescript/issues",
   "vgi.support_policy_url":
-    "https://github.com/Query-farm/vgi-overture-maps/issues",
+    "https://github.com/Query-farm/vgi-overture-maps-typescript/issues",
   // Discoverability classifiers + search terms (vgi-lint VGI123/VGI126).
   domain: DOMAIN,
   category: "maps",

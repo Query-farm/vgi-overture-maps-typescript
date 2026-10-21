@@ -220,7 +220,7 @@ Cloudflare Worker.
 Regenerate with `make freeze-schemas` whenever you bump `DEFAULT_OVERTURE_RELEASE`. The dataset
 list comes from `allDatasets()` in `src/overture.ts` — the single source of truth shared by the
 catalog, the schema loader, and the freeze script, so a new dataset is added in one place. The script drives
-DuckDB (`httpfs` + the core `arrow` extension): it globs one parquet file per type, reads it with
+DuckDB (`httpfs` + the community `nanoarrow` extension): it globs one parquet file per type, reads it with
 `LIMIT 1`, and captures the schema message from `to_arrow_ipc`. Two details worth knowing:
 
 - **`LIMIT 1`, not `LIMIT 0`** — `to_arrow_ipc` emits nothing at all for an empty result.
@@ -329,8 +329,8 @@ The worker cannot set session state on the caller — document these for users:
 
 - **`SET s3_region='us-west-2';`** once per session (public Overture bucket, anonymous read).
 - **`parquet`** must be available for `read_parquet`. Haybarn statically links it; the DuckDB
-  **`unittest`** binary does **not** auto-load extensions, so sqllogictests use `require parquet` /
-  `require httpfs`.
+  **`unittest`** binary does **not** auto-load extensions, so sqllogictests explicitly `LOAD parquet` /
+  `LOAD httpfs` after installing the signed extensions.
 - **Bbox is enforced.** Any scan that doesn't constrain all four bbox corners is rejected at bind
   time with a `BinderException`.
 
@@ -380,7 +380,7 @@ bbox to keep reads small. The runner is the DuckDB `unittest` binary built with 
 | `overture_gers.test` | CNF filter enforcement, a real registry id lookup, bridge-is-not-a-table |
 | `overture_read_macro.test` | The escape-hatch macro against S3 |
 
-**Every file must declare `require httpfs`, even the metadata-only ones.** The VGI *HTTP transport
+**Every file must explicitly `LOAD httpfs`, even the metadata-only ones.** The VGI *HTTP transport
 itself* needs httpfs client-side, and the `unittest` binary doesn't auto-load extensions. Miss it and
 `make test-http` **silently skips** the file rather than failing: DuckDB's sqllogictest runner
 defaults `ignore_error_messages` to `{"HTTP", "Unable to connect"}` (see

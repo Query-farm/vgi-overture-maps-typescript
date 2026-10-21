@@ -13,7 +13,7 @@
 // worker's `scripts/freeze_schemas.py` produced.
 //
 // How the schema is obtained: DuckDB reads one parquet file per type and emits
-// the result as an Arrow IPC stream (`to_arrow_ipc`, from the core `arrow`
+// the result as an Arrow IPC stream (`to_arrow_ipc`, from the community `nanoarrow`
 // extension), whose schema message is what we store. Because the file path
 // carries `theme=<t>/type=<ty>` segments, DuckDB's Hive-partition detection
 // surfaces `theme` and `type` as two trailing VARCHAR columns — exactly the
@@ -125,7 +125,7 @@ async function main(): Promise<number> {
 
   const instance = await DuckDBInstance.create(":memory:");
   const conn = await instance.connect();
-  await conn.run("INSTALL httpfs; LOAD httpfs; INSTALL arrow; LOAD arrow; SET s3_region='us-west-2';");
+  await conn.run("INSTALL httpfs; LOAD httpfs; INSTALL nanoarrow FROM community; LOAD nanoarrow; SET s3_region='us-west-2';");
 
   // Serialize the probes: each is one glob + one single-row parquet read, and a
   // fan-out over the same connection buys little against S3 latency while

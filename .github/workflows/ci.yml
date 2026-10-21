@@ -1,10 +1,11 @@
 # Copyright 2026 Query Farm LLC - https://query.farm
 #
-# Two gates:
+# Gates:
 #   1. typecheck + the offline unit suite (bun) — catalog shape, tags, required
 #      filters, scan delegation. No network.
 #   2. metadata quality: the vgi-lint catalog linter against the live stdio
 #      worker, failing on any finding (info and up).
+#   3. SQL integration over stdio and HTTP, and a Cloudflare deployment build.
 name: CI
 
 on:
@@ -27,8 +28,13 @@ jobs:
   build:
     name: Typecheck & unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -41,6 +47,33 @@ jobs:
 
       - name: Unit tests
         run: bun test tests/
+
+      - name: Build Cloudflare worker
+        run: bunx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker"
+
+  integration:
+    name: SQL integration (${{ matrix.transport }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        transport: [stdio, http]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - uses: astral-sh/setup-uv@v6
+      - name: Install signed VGI protocol 2.2 extension
+        run: >-
+          uvx --prerelease=allow --from haybarn-cli==1.5.6rc1 haybarn
+          -c 'FORCE INSTALL vgi FROM community; INSTALL httpfs; INSTALL parquet; INSTALL json;'
+      - name: Run SQL integration suite
+        run: >-
+          make test-${{ matrix.transport }}
+          TEST_RUNNER='uvx --prerelease=allow --from haybarn-unittest==1.5.6rc1 haybarn-unittest'
 
   metadata-quality:
     name: Metadata quality (vgi-lint)

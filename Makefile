@@ -32,8 +32,9 @@ freeze-schemas:
 # The .test files in test/sql/ are transport-agnostic: VGI_OVERTURE_WORKER is
 # the ATTACH LOCATION — a stdio command, a local HTTP URL, or a deployed URL.
 # Run them with DuckDB's unittest runner (a build with the vgi extension).
-# They hit real Overture S3, so they need `require parquet` / `require httpfs`
-# (the unittest binary does not auto-load extensions).
+# They hit real Overture S3 and explicitly LOAD the required extensions so a
+# missing extension fails the test instead of silently skipping it. Install
+# signed vgi, httpfs, parquet, and json extensions before running the suite.
 # ---------------------------------------------------------------------------
 VGI_BUILD_DIR ?= $(HOME)/Development/vgi/build/release
 TEST_RUNNER   ?= $(VGI_BUILD_DIR)/test/unittest

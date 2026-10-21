@@ -561,7 +561,7 @@ describe("release handling", () => {
     expect(info[0]!.name).toBe("overture");
     expect(info[0]!.data_version_spec).toBeNull();
     expect(info[0]!.source_url).toContain(
-      "github.com/Query-farm/vgi-overture-maps",
+      "github.com/Query-farm/vgi-overture-maps-typescript",
     );
   });
 

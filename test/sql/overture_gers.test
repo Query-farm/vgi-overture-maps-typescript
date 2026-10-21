@@ -6,11 +6,14 @@ set ignore_error_messages __never_matches__
 
 require-env VGI_OVERTURE_WORKER
 
-require vgi
+statement ok
+LOAD vgi;
 
-require parquet
+statement ok
+LOAD parquet;
 
-require httpfs
+statement ok
+LOAD httpfs;
 
 statement ok
 SET s3_region='us-west-2';
