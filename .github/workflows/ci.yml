@@ -88,7 +88,7 @@ jobs:
       - run: bun install --frozen-lockfile
 
       - name: vgi-lint
-        uses: Query-farm/vgi-lint-check@v1
+        uses: Query-farm/vgi-lint-check@v2
         with:
           location: "bun run ${{ github.workspace }}/src/bin/worker.ts"
           fail-on: info
