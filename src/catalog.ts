@@ -29,6 +29,8 @@ import {
   type CatalogAttachResult,
   type CatalogInfo,
   type TransactionOpaqueData,
+  constraintRecord,
+  type VgiSchema,
 } from "vgi/worker-cf";
 import type {
   CatalogDescriptor,
@@ -98,6 +100,57 @@ const FOREIGN_KEYS: Record<string, ForeignKeyDef[]> = {
 };
 
 /**
+ * `columns` with every NOT NULL / primary-key column marked non-nullable: the
+ * extension requires Arrow nullability to agree exactly with the records.
+ */
+function requireColumns(columns: VgiSchema, required: readonly string[]): VgiSchema {
+  if (required.length === 0) return columns;
+  return arrowSchema(
+    columns.fields.map((f) =>
+      required.includes(f.name) ? field(f.name, f.type, false, f.metadata) : f,
+    ),
+  );
+}
+
+/**
+ * Canonical constraint records for one table. These are Overture's documented
+ * guarantees (GERS ids are unique per release; every feature carries id,
+ * geometry and bbox), stated by this worker as ENFORCED + ALL_ROWS: nothing
+ * writes to the catalog, so they hold for every row a scan can return.
+ */
+function tableConstraints(
+  schema: string,
+  table: string,
+  keys: { primaryKey?: string[]; notNull?: string[]; foreignKey?: ForeignKeyDef[] },
+): Uint8Array[] {
+  const base = {
+    schemaPath: [schema],
+    table,
+    enforcement: "ENFORCED",
+    validation: "ALL_ROWS",
+  } as const;
+  const records: Uint8Array[] = [];
+  if (keys.primaryKey)
+    records.push(constraintRecord({ ...base, id: `${table}.pk`, kind: "PRIMARY_KEY", columns: keys.primaryKey.map((c) => [c]) }));
+  for (const col of keys.notNull ?? [])
+    records.push(constraintRecord({ ...base, id: `${table}.${col}.not_null`, kind: "NOT_NULL", columns: [[col]] }));
+  for (const fk of keys.foreignKey ?? [])
+    records.push(constraintRecord({
+      ...base,
+      id: `${table}.${fk.columns.join("_")}.fk`,
+      kind: "FOREIGN_KEY",
+      columns: fk.columns.map((c) => [c]),
+      references: {
+        schemaPath: fk.referencedSchemaPath ?? [schema],
+        table: fk.referencedTable,
+        columns: fk.referencedColumns.map((c) => [c]),
+        constraintId: `${fk.referencedTable}.pk`,
+      },
+    }));
+  return records;
+}
+
+/**
  * A VGI Table for one Overture type. The scan delegates to `read_parquet` (see
  * `OvertureCatalog.tableScanFunctionGet`); `requiredFilters` enforces the
  * four-corner bbox filter at bind/optimize time.
@@ -109,17 +162,18 @@ function overtureTable(
   geometryShape: string,
   release: string,
 ): TableDescriptor {
-  const columns = getSchema(theme, featureType, release);
-  const present = new Set(columns.fields.map((f) => f.name));
+  const frozen = getSchema(theme, featureType, release);
+  const present = new Set(frozen.fields.map((f) => f.name));
 
   // Every Overture feature carries a stable GERS `id` that uniquely identifies
   // the row — declare it as the primary key so agents know each row's identity
   // (vgi-lint VGI807). Guarded on the introspected schema for forward-compat.
-  const primaryKey = present.has("id") ? [["id"]] : undefined;
+  const primaryKey = present.has("id") ? ["id"] : undefined;
   // Every Overture feature always carries id, geometry, and the four-corner
   // bbox — declare them NOT NULL so agents know they are always populated
   // (vgi-lint VGI804). Guarded on the introspected schema for forward-compat.
   const notNull = ["id", "geometry", "bbox"].filter((c) => present.has(c));
+  const columns = requireColumns(frozen, notNull);
   const columnComments = columnCommentsForSchema(
     present,
     featureType,
@@ -131,9 +185,11 @@ function overtureTable(
     columns,
     columnComments,
     requiredFilters: BBOX_REQUIRED_FILTERS,
-    primaryKey,
-    notNull,
-    foreignKey: FOREIGN_KEYS[featureType],
+    constraints: tableConstraints(theme, featureType, {
+      primaryKey,
+      notNull,
+      foreignKey: FOREIGN_KEYS[featureType],
+    }),
     tags: {
       ...tableDiscoveryTags(theme, featureType),
       ...(TABLE_TAGS[featureType] ?? {}),
@@ -159,7 +215,7 @@ function overtureTable(
 // OR-groups — so "an id lookup OR a spatial window" is expressible directly
 // rather than as an either/or the worker would have to police itself:
 //
-//   [["id","bbox.xmin"], ["id","bbox.xmax"], ["id","bbox.ymin"], ["id","bbox.ymax"]]
+//   [[["id"],["bbox","xmin"]], [["id"],["bbox","xmax"]], [["id"],["bbox","ymin"]], [["id"],["bbox","ymax"]]]
 //   == (id ∨ xmin) ∧ (id ∨ xmax) ∧ (id ∨ ymin) ∧ (id ∨ ymax)
 //
 // Filter on `id` and all four groups are satisfied at once; otherwise you owe
@@ -170,19 +226,19 @@ function overtureTable(
 // exists to serve in both directions.
 // ---------------------------------------------------------------------------
 
-const GERS_ID_OR_BBOX: string[][] = [
-  ["id", "bbox.xmin"],
-  ["id", "bbox.xmax"],
-  ["id", "bbox.ymin"],
-  ["id", "bbox.ymax"],
+const GERS_ID_OR_BBOX: string[][][] = [
+  [["id"], ["bbox", "xmin"]],
+  [["id"], ["bbox", "xmax"]],
+  [["id"], ["bbox", "ymin"]],
+  [["id"], ["bbox", "ymax"]],
 ];
 
 const GERS_TABLE_DEFS: Array<{
   name: GersTable;
   comment: string;
-  requiredFilters: string[][];
+  requiredFilters: string[][][];
   /** Only the registry is a true one-row-per-id table. */
-  primaryKey?: string[][];
+  primaryKey?: string[];
 }> = [
   {
     name: "registry",
@@ -192,7 +248,7 @@ const GERS_TABLE_DEFS: Array<{
       "release-versioned — one global table updated in place. Requires a filter on " +
       "`id` or on all four bbox corners.",
     requiredFilters: GERS_ID_OR_BBOX,
-    primaryKey: [["id"]],
+    primaryKey: ["id"],
   },
   {
     name: "changelog",
@@ -204,15 +260,17 @@ const GERS_TABLE_DEFS: Array<{
     requiredFilters: GERS_ID_OR_BBOX,
     // One release classifies each entity exactly once, so `id` is unique here —
     // Overture documents a unique index on it.
-    primaryKey: [["id"]],
+    primaryKey: ["id"],
   },
 ];
 
 /** The three GERS tables, as descriptors. */
 function gersTables(release: string): TableDescriptor[] {
   return GERS_TABLE_DEFS.map((def) => {
-    const columns = getSchema(GERS_SCHEMA, def.name, release);
-    const present = new Set(columns.fields.map((f) => f.name));
+    const frozen = getSchema(GERS_SCHEMA, def.name, release);
+    const present = new Set(frozen.fields.map((f) => f.name));
+    const notNull = ["id"].filter((c) => present.has(c));
+    const columns = requireColumns(frozen, notNull);
     const columnComments = Object.fromEntries(
       Object.entries(GERS_COLUMN_COMMENTS[def.name] ?? {}).filter(([col]) =>
         present.has(col),
@@ -223,8 +281,10 @@ function gersTables(release: string): TableDescriptor[] {
       columns,
       columnComments,
       requiredFilters: def.requiredFilters,
-      primaryKey: def.primaryKey,
-      notNull: ["id"].filter((c) => present.has(c)),
+      constraints: tableConstraints(GERS_SCHEMA, def.name, {
+        primaryKey: def.primaryKey,
+        notNull,
+      }),
       tags: {
         ...tableDiscoveryTags(GERS_SCHEMA, def.name),
         ...(TABLE_TAGS[def.name] ?? {}),
@@ -498,6 +558,7 @@ export class OvertureCatalog extends ReadOnlyCatalogInterface {
     options?: Record<string, unknown>,
     dataVersionSpec?: string | null,
     implementationVersion?: string | null,
+    clientCapabilities?: Uint8Array | null,
   ): CatalogAttachResult | Promise<CatalogAttachResult> {
     const resolve = (base: CatalogAttachResult): CatalogAttachResult => ({
       ...base,
@@ -509,6 +570,7 @@ export class OvertureCatalog extends ReadOnlyCatalogInterface {
       options,
       dataVersionSpec,
       implementationVersion,
+      clientCapabilities,
     );
     return base instanceof Promise ? base.then(resolve) : resolve(base);
   }

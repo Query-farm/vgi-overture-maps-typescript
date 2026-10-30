@@ -13,6 +13,8 @@ import {
   deserializeBatch,
   deserializeSchema,
   FunctionRegistry,
+  type MacroInfo,
+  readConstraintRecord,
   type TableInfo,
 } from "vgi";
 
@@ -78,6 +80,32 @@ async function gersOnlyTables(): Promise<
 }
 
 /** Decode a served table's column names. */
+/** A served table's canonical constraint records, decoded. */
+function constraints(table: TableInfo) {
+  return table.constraints.map(readConstraintRecord);
+}
+
+/** Column paths of a table's constraints of one kind. */
+function constraintColumns(table: TableInfo, kind: string): string[][][] {
+  return constraints(table)
+    .filter((c) => c.kind === kind)
+    .map((c) => c.columns);
+}
+
+/** A discovery macro's single overload: parameter names, definition, defaults. */
+function overload(macro: MacroInfo) {
+  expect(macro.overloads).toHaveLength(1);
+  const o = macro.overloads[0]!;
+  return {
+    parameters: o.parameters.map((p) => p.name),
+    definition: o.definition,
+    defaultOf: (name: string) => {
+      const value = o.parameters.find((p) => p.name === name)!.default_value!;
+      return deserializeBatch(value).getChild(name)!.get(0);
+    },
+  };
+}
+
 function columnNames(table: TableInfo): string[] {
   return deserializeSchema(table.columns).fields.map((f) => f.name);
 }
@@ -199,10 +227,10 @@ describe("required filters", () => {
   test("every themed table declares all four bbox corners", async () => {
     for (const { table } of await themedTables()) {
       expect(table.required_filters).toEqual([
-        ["bbox.xmin"],
-        ["bbox.xmax"],
-        ["bbox.ymin"],
-        ["bbox.ymax"],
+        [["bbox", "xmin"]],
+        [["bbox", "xmax"]],
+        [["bbox", "ymin"]],
+        [["bbox", "ymax"]],
       ]);
     }
   });
@@ -212,7 +240,7 @@ describe("required filters", () => {
       const names = new Set(columnNames(table));
       for (const group of table.required_filters) {
         for (const path of group)
-          expect(names.has(path.split(".")[0]!)).toBe(true);
+          expect(names.has(path[0]!)).toBe(true);
       }
     }
   });
@@ -229,12 +257,18 @@ describe("constraints", () => {
   test("id is the primary key and id/geometry/bbox are NOT NULL", async () => {
     for (const { table } of await themedTables()) {
       const names = columnNames(table);
-      expect(table.primary_key_constraints).toEqual([[names.indexOf("id")]]);
-      expect(table.not_null_constraints.map((i) => names[i]).sort()).toEqual([
+      expect(names).toContain("id");
+      expect(constraintColumns(table, "PRIMARY_KEY")).toEqual([[["id"]]]);
+      expect(constraintColumns(table, "NOT_NULL").map((c) => c[0]![0]).sort()).toEqual([
         "bbox",
         "geometry",
         "id",
       ]);
+      // Overture's guarantees, attested by the worker: nothing writes here.
+      for (const c of constraints(table)) {
+        expect(c.enforcement).toBe("ENFORCED");
+        expect(c.validation).toBe("ALL_ROWS");
+      }
     }
   });
 
@@ -242,18 +276,35 @@ describe("constraints", () => {
     const { iface, handle } = await attached();
     const buildings = await iface.schemaContentsTables(handle, ["buildings"]);
     const divisions = await iface.schemaContentsTables(handle, ["divisions"]);
+    const fks = (t: TableInfo) =>
+      constraints(t).filter((c) => c.kind === "FOREIGN_KEY");
     expect(
-      buildings.find((t) => t.name === "building_part")!
-        .foreign_key_constraints,
-    ).toHaveLength(1);
+      fks(buildings.find((t) => t.name === "building_part")!),
+    ).toMatchObject([
+      {
+        columns: [["building_id"]],
+        references: {
+          schemaPath: ["buildings"],
+          table: "building",
+          columns: [["id"]],
+          constraintId: "building.pk",
+        },
+      },
+    ]);
     expect(
-      divisions.find((t) => t.name === "division_area")!
-        .foreign_key_constraints,
-    ).toHaveLength(1);
+      fks(divisions.find((t) => t.name === "division_area")!),
+    ).toMatchObject([
+      {
+        columns: [["division_id"]],
+        references: {
+          schemaPath: ["divisions"],
+          table: "division",
+          constraintId: "division.pk",
+        },
+      },
+    ]);
     // Tables without a documented join path declare none.
-    expect(
-      buildings.find((t) => t.name === "building")!.foreign_key_constraints,
-    ).toHaveLength(0);
+    expect(fks(buildings.find((t) => t.name === "building")!)).toHaveLength(0);
   });
 });
 
@@ -472,24 +523,24 @@ describe("overture_read macro", () => {
     const { iface, handle } = await attached();
     const macro = iface.schemaContentsMacros(handle, ["main"], "TABLE_MACRO")[0]!;
     expect(macro.name).toBe("overture_read");
-    expect(macro.parameters).toEqual(["theme", "feature_type", "release"]);
+    expect(overload(macro).parameters).toEqual(["theme", "feature_type", "release"]);
     expect(macro.macro_type).toBe("TABLE");
   });
 
   test("release defaults to the catalog's release", async () => {
     const { iface, handle } = await attached();
     const macro = iface.schemaContentsMacros(handle, ["main"], "TABLE_MACRO")[0]!;
-    const defaults = deserializeBatch(macro.parameter_default_values!);
-    expect(defaults.getChild("release")!.get(0)).toBe(OVERTURE_RELEASE);
+    expect(overload(macro).defaultOf("release")).toBe(OVERTURE_RELEASE);
   });
 
   test("definition interpolates all three parameters", async () => {
     const { iface, handle } = await attached();
     const macro = iface.schemaContentsMacros(handle, ["main"], "TABLE_MACRO")[0]!;
+    const { definition } = overload(macro);
     for (const param of ["theme", "feature_type", "release"]) {
-      expect(macro.definition).toContain(param);
+      expect(definition).toContain(param);
     }
-    expect(macro.definition).toContain("read_parquet");
+    expect(definition).toContain("read_parquet");
   });
 
   test("every parameter is documented", () => {
@@ -592,10 +643,10 @@ describe("gers schema", () => {
     // owed. Either way an unbounded scan is rejected at bind time.
     for (const { table } of await gersOnlyTables()) {
       expect(table.required_filters).toEqual([
-        ["id", "bbox.xmin"],
-        ["id", "bbox.xmax"],
-        ["id", "bbox.ymin"],
-        ["id", "bbox.ymax"],
+        [["id"], ["bbox", "xmin"]],
+        [["id"], ["bbox", "xmax"]],
+        [["id"], ["bbox", "ymin"]],
+        [["id"], ["bbox", "ymax"]],
       ]);
     }
   });
@@ -604,8 +655,7 @@ describe("gers schema", () => {
     // The registry holds one row per id by construction; a single release's
     // changelog classifies each entity exactly once, so id is a key there too.
     for (const { table } of await gersOnlyTables()) {
-      const names = columnNames(table);
-      expect(table.primary_key_constraints).toEqual([[names.indexOf("id")]]);
+      expect(constraintColumns(table, "PRIMARY_KEY")).toEqual([[["id"]]]);
     }
   });
 
@@ -671,7 +721,8 @@ describe("gers schema", () => {
     const macro = iface
       .schemaContentsMacros(handle, [GERS_SCHEMA], "TABLE_MACRO")
       .find((m) => m.name === "bridge_for")!;
-    expect(macro.parameters).toEqual([
+    const sig = overload(macro);
+    expect(sig.parameters).toEqual([
       "provider",
       "theme",
       "feature_type",
@@ -680,9 +731,8 @@ describe("gers schema", () => {
     // Every partition key is interpolated into the path, which is what bounds
     // the read to one directory instead of the whole release.
     for (const key of ["provider=", "dataset=", "theme=", "type="])
-      expect(macro.definition).toContain(key);
-    const defaults = deserializeBatch(macro.parameter_default_values!);
-    expect(defaults.getChild("release")!.get(0)).toBe(OVERTURE_RELEASE);
+      expect(sig.definition).toContain(key);
+    expect(sig.defaultOf("release")).toBe(OVERTURE_RELEASE);
     const desc = overtureCatalog.schemas
       .find((sc) => sc.name === GERS_SCHEMA)!
       .macros!.find((m) => m.name === "bridge_for")!;
@@ -695,8 +745,9 @@ describe("gers schema", () => {
     const macro = iface
       .schemaContentsMacros(handle, [GERS_SCHEMA], "TABLE_MACRO")
       .find((m) => m.name === "changelog_at")!;
-    expect(macro.parameters).toEqual(["release"]);
-    expect(macro.definition).toContain("/changelog/");
-    expect(macro.definition).toContain("hive_partitioning");
+    const sig = overload(macro);
+    expect(sig.parameters).toEqual(["release"]);
+    expect(sig.definition).toContain("/changelog/");
+    expect(sig.definition).toContain("hive_partitioning");
   });
 });

@@ -68,12 +68,12 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Install signed VGI protocol 2.2 extension
         run: >-
-          uvx --prerelease=allow --from haybarn-cli==1.5.6rc1 haybarn
+          uvx --prerelease=allow --from haybarn-cli==2.0.0rc10 haybarn
           -c 'FORCE INSTALL vgi FROM community; INSTALL httpfs; INSTALL parquet; INSTALL json;'
       - name: Run SQL integration suite
         run: >-
           make test-${{ matrix.transport }}
-          TEST_RUNNER='uvx --prerelease=allow --from haybarn-unittest==1.5.6rc1 haybarn-unittest'
+          TEST_RUNNER='uvx --prerelease=allow --from haybarn-unittest==2.0.0rc10 haybarn-unittest --keep-home'
 
   metadata-quality:
     name: Metadata quality (vgi-lint)

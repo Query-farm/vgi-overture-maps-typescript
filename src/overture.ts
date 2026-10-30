@@ -36,11 +36,12 @@ export function parquetUrlFor(theme: string, featureType: string, release: strin
 // corners are mandatory, so each is its own singleton group. The VGI extension's
 // optimizer pass throws BinderException listing any unsatisfied group (with
 // prefix-satisfaction — a filter on the parent `bbox` struct satisfies all four).
-export const BBOX_REQUIRED_FILTERS: string[][] = [
-  ["bbox.xmin"],
-  ["bbox.xmax"],
-  ["bbox.ymin"],
-  ["bbox.ymax"],
+// Each path is its raw components (`["bbox", "xmin"]`), not a dotted string.
+export const BBOX_REQUIRED_FILTERS: string[][][] = [
+  [["bbox", "xmin"]],
+  [["bbox", "xmax"]],
+  [["bbox", "ymin"]],
+  [["bbox", "ymax"]],
 ];
 
 export const SCHEMA_COMMENTS: Record<string, string> = {

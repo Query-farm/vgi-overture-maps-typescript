@@ -22,8 +22,8 @@ A TypeScript port of the [Python worker](https://github.com/Query-farm/vgi-overt
 [vgi-typescript](https://github.com/Query-farm/vgi-typescript). Runs on Bun (stdio + HTTP) and on
 Cloudflare Workers.
 
-Requires a VGI extension/client that supports protocol version **2.1.0**. Older
-protocol 2.0.0 clients must be upgraded before attaching to this worker.
+Requires a VGI extension/client that supports protocol version **3.0.0** (`vgi.v3`),
+which ships with the Haybarn 2.0 VGI extension. Haybarn 1.5 clients cannot attach.
 
 ## The worker ships no data
 
