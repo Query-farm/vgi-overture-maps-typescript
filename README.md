@@ -239,3 +239,7 @@ differences from the Python worker.
 
 MIT (worker). Map data © Overture Maps Foundation, under the per-theme open licenses
 (CDLA-Permissive 2.0 for most themes, ODbL for transportation).
+
+## Executed notebook
+
+[How confidence changes a bounded place population](notebooks/README.md) demonstrates native catalog delegation, a recorded geographic subset, and a separate confidence-threshold experiment with a portable worker launch.

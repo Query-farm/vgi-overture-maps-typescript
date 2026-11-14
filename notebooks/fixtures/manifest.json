@@ -1,0 +1,16 @@
+{
+  "source": "Overture Maps Foundation",
+  "kind": "complete bounded query result materialized as Parquet; not an original full upstream file",
+  "release": "2026-10-21.0",
+  "query": "SELECT * FROM overture.places.place\nWHERE bbox.xmin BETWEEN 4.89 AND 4.90 AND bbox.xmax BETWEEN 4.89 AND 4.90\nAND bbox.ymin BETWEEN 52.37 AND 52.375 AND bbox.ymax BETWEEN 52.37 AND 52.375",
+  "west": 4.89,
+  "east": 4.9,
+  "south": 52.37,
+  "north": 52.375,
+  "capture_started_utc": "2026-11-14T09:04:51.222968+00:00",
+  "capture_finished_utc": "2026-11-14T09:04:55.539550+00:00",
+  "rows": 2265,
+  "sha256": "3b97f4c9f3aecc09da074782bf61926d2017655b8a471d0a73184e6fdda76b41",
+  "bytes": 287170,
+  "source_glob": "s3://overturemaps-us-west-2/release/2026-10-21.0/theme=places/type=place/*"
+}
