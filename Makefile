@@ -44,7 +44,7 @@ WORKER_STDIO  ?= bun run $(CURDIR)/src/bin/worker.ts
 WORKER_HTTP   ?= http://localhost:$(HTTP_PORT)
 FLY_APP       ?= vgi-overture
 WORKER_CLOUD  ?= https://$(FLY_APP).fly.dev
-WORKER_CF     ?= https://vgi-overture.rusty-bb6.workers.dev
+WORKER_CF     ?= https://overture.vgi.query.farm
 VGI_LINT      ?= uv run --project $(abspath $(CURDIR)/../vgi-lint-check) vgi-lint
 
 test: test-unit test-stdio test-http

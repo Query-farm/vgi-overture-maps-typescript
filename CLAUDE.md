@@ -441,7 +441,8 @@ required filters, macro, and scan delegation). The intentional differences:
 4. **Cloudflare Workers is a supported target** (`src/bin/cf.ts` + `wrangler.toml`), which the
    Python worker has no equivalent of. This worker suits the edge unusually well — it ships only
    metadata and touches no filesystem or network at runtime. **Deployed and verified** at
-   <https://vgi-overture.rusty-bb6.workers.dev> (`make test-cf`), 34 ms cold start, 722 KB gzip.
+   <https://overture.vgi.query.farm> (Workers Custom Domain; the original
+   <https://vgi-overture.rusty-bb6.workers.dev> still answers) (`make test-cf`), 34 ms cold start, 722 KB gzip.
 5. **The freeze script uses DuckDB**, not pyarrow (see "Frozen schemas").
 
 ## Environment Variables

@@ -29,13 +29,13 @@ with frozen schemas regenerated from that release. Requires a VGI extension spea
 
 ### Attach the hosted demo — nothing to install
 
-This worker runs on Cloudflare Workers at **https://vgi-overture.rusty-bb6.workers.dev**. Attach it from
+This worker runs on Cloudflare Workers at **https://overture.vgi.query.farm**. Attach it from
 [Haybarn 2.0](https://pypi.org/project/haybarn-cli/) (`uvx haybarn-cli`):
 
 ```sql
 INSTALL vgi FROM community; LOAD vgi;
 SET s3_region = 'us-west-2';
-ATTACH 'overture' AS overture (TYPE vgi, LOCATION 'https://vgi-overture.rusty-bb6.workers.dev');
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION 'https://overture.vgi.query.farm');
 
 SELECT names.primary AS name, basic_category, confidence
 FROM overture.places.place
@@ -53,7 +53,7 @@ SET allow_extension_repositories = 'allowed';
 CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';
 INSTALL vgi FROM query_farm; LOAD vgi FROM query_farm;
 SET s3_region = 'us-west-2';
-ATTACH 'overture' AS overture (TYPE vgi, LOCATION 'https://vgi-overture.rusty-bb6.workers.dev');
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION 'https://overture.vgi.query.farm');
 ```
 
 ### Run it on your own machine

@@ -3,6 +3,10 @@ main = "src/bin/cf.ts"
 compatibility_date = "2025-06-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Hosted demo: served at the custom domain; workers.dev stays on so the old URL keeps working.
+workers_dev = true
+routes = [{ pattern = "overture.vgi.query.farm", custom_domain = true }]
+
 # vgi >=0.29.0 imports node:async_hooks (src/http/fetch.ts). nodejs_compat
 # polyfills it so that code path doesn't throw at runtime on workerd.
 
