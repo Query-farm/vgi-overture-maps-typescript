@@ -16,6 +16,8 @@ on:
     branches: [main]
     paths-ignore: ['README.md']
   workflow_dispatch:
+  # release.yml gates on this suite when the tagged commit has no green CI run.
+  workflow_call:
 
 permissions:
   contents: read
@@ -66,7 +68,7 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - uses: astral-sh/setup-uv@v6
-      - name: Install signed VGI protocol 2.2 extension
+      - name: Install signed VGI protocol 3.4 extension
         run: >-
           uvx --prerelease=allow --from haybarn-cli==2.0.1rc3 haybarn
           -c 'FORCE INSTALL vgi FROM community; INSTALL httpfs; INSTALL parquet; INSTALL json;'
@@ -92,3 +94,4 @@ jobs:
         with:
           location: "bun run ${{ github.workspace }}/src/bin/worker.ts"
           fail-on: info
+          setup-sql: "SET GLOBAL geometry_always_xy = true"

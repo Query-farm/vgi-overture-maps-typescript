@@ -1,13 +1,41 @@
-# vgi-overture-maps (TypeScript)
+<p align="center">
+  <img src="https://query.farm/media-kit/products/vgi/vgi-logo.png" alt="Vector Gateway Interface (VGI)" width="320">
+</p>
+
+<p align="center"><em>A Query.Farm VGI worker for DuckDB.</em></p>
+
+# Query Overture Maps Buildings, Places & Roads with SQL in DuckDB
+
+> **vgi-overture-maps-typescript** · a [Query.Farm](https://query.farm) VGI worker · written in TypeScript · data from the Overture Maps Foundation
+
+[![CI](https://github.com/Query-farm/vgi-overture-maps-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/Query-farm/vgi-overture-maps-typescript/actions/workflows/ci.yml)
+[![vgi worker: query.farm](https://query.farm/media-kit/shields/vgi-worker.svg)](https://query.farm)
+[![Runs on Cloudflare Workers](https://img.shields.io/badge/runs%20on-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
 
 Query [Overture Maps](https://docs.overturemaps.org) — global open map data for buildings, places,
 roads, administrative divisions, addresses, and base layers — as SQL tables in DuckDB.
 
+A TypeScript port of the [Python worker](https://github.com/Query-farm/vgi-overture-maps), built on
+[vgi-typescript](https://github.com/Query-farm/vgi-typescript). Runs on Cloudflare Workers, as a signed
+local executable, or on Bun (stdio + HTTP). The worker serves only metadata: every scan runs in
+*your* DuckDB straight against Overture's public GeoParquet on S3.
+
+The default data snapshot is [2026-11-18.0](https://docs.overturemaps.org/blog/2026/11/18/release-notes/),
+with frozen schemas regenerated from that release. Requires a VGI extension speaking protocol **3**
+(`vgi.v3`) — the Haybarn 2.0 / DuckDB 2.0 `vgi` extension. Haybarn 1.5 clients cannot attach.
+
+
+## Quick start
+
+### Attach the hosted demo — nothing to install
+
+This worker runs on Cloudflare Workers at **https://vgi-overture.rusty-bb6.workers.dev**. Attach it from
+[Haybarn 2.0](https://pypi.org/project/haybarn-cli/) (`uvx haybarn-cli`):
+
 ```sql
 INSTALL vgi FROM community; LOAD vgi;
-SET s3_region='us-west-2';
-
-ATTACH 'overture' (TYPE vgi, LOCATION 'https://vgi-overture.rusty-bb6.workers.dev');
+SET s3_region = 'us-west-2';
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION 'https://vgi-overture.rusty-bb6.workers.dev');
 
 SELECT names.primary AS name, basic_category, confidence
 FROM overture.places.place
@@ -18,12 +46,44 @@ ORDER BY confidence DESC
 LIMIT 25;
 ```
 
-A TypeScript port of the [Python worker](https://github.com/Query-farm/vgi-overture-maps), built on
-[vgi-typescript](https://github.com/Query-farm/vgi-typescript). Runs on Bun (stdio + HTTP) and on
-Cloudflare Workers.
+Stock **DuckDB 2.0** loads the same extension from the Query.Farm repository:
 
-Requires a VGI extension/client that supports protocol version **3.0.0** (`vgi.v3`),
-which ships with the Haybarn 2.0 VGI extension. Haybarn 1.5 clients cannot attach.
+```sql
+SET allow_extension_repositories = 'allowed';
+CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';
+INSTALL vgi FROM query_farm; LOAD vgi FROM query_farm;
+SET s3_region = 'us-west-2';
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION 'https://vgi-overture.rusty-bb6.workers.dev');
+```
+
+### Run it on your own machine
+
+The release ships a signed single-file executable per platform; the `vgi` extension downloads,
+verifies and launches it for you:
+
+```sql
+ATTACH 'overture' AS overture (TYPE vgi, LOCATION 'github-auto://Query-farm/vgi-overture-maps-typescript@v0.1.0');
+```
+
+Prebuilt binaries cover macOS (Apple silicon), Linux (x86-64 and arm64) and Windows (x86-64).
+`github-auto://` takes a release tag; change `@v0.1.0` to move to a newer release.
+
+### Other ways to run it
+
+- **Manual download.** Download the archive for your platform from the
+  [releases page](https://github.com/Query-farm/vgi-overture-maps-typescript/releases), verify it against its `.sha256`
+  file (a cosign `.cosign.bundle` and a build-provenance attestation are published alongside —
+  `gh attestation verify <archive> -R Query-farm/vgi-overture-maps-typescript`), unpack it, and set `LOCATION` to the
+  extracted worker executable.
+- **From source** with [Bun](https://bun.sh) 1.3+:
+  ```bash
+  git clone https://github.com/Query-farm/vgi-overture-maps-typescript.git && cd vgi-overture-maps-typescript
+  bun install --frozen-lockfile
+  ```
+  ```sql
+  ATTACH 'overture' AS overture (TYPE vgi, LOCATION 'bun run /abs/path/to/vgi-overture-maps-typescript/src/bin/worker.ts');
+  ```
+- **Your own Cloudflare account:** `bunx wrangler deploy` (see below).
 
 ## The worker ships no data
 
@@ -50,7 +110,7 @@ Need a genuine full scan (an aggregate, a schema check)? Use the escape hatch, w
 
 ```sql
 DESCRIBE SELECT * FROM overture.main.overture_read('places', 'place') LIMIT 0;
-SELECT * FROM overture.main.overture_read('places', 'place', '2026-04-23.0');
+SELECT * FROM overture.main.overture_read('places', 'place', '2026-11-18.0');
 ```
 
 ## Catalog
@@ -188,6 +248,7 @@ to receive it. To *operate* on it, `LOAD spatial;` once per session:
 
 ```sql
 LOAD spatial;
+SET geometry_always_xy = true;
 SELECT names.primary AS name, round(ST_Area_Spheroid(geometry)) AS area_m2
 FROM overture.base.water
 WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
@@ -196,6 +257,7 @@ WHERE bbox.xmin BETWEEN 4.88 AND 4.91 AND bbox.xmax BETWEEN 4.88 AND 4.91
 ORDER BY area_m2 DESC LIMIT 10;
 ```
 
+Set `geometry_always_xy = true` for Overture's longitude/latitude coordinate order.
 Use `ST_Area_Spheroid` / `ST_Length_Spheroid` for real m² / m — plain `ST_Area` / `ST_Length` return
 square-degrees / degrees on lon-lat data. Nested columns use dot access (`names.primary`, `bbox.xmin`).
 
@@ -221,7 +283,7 @@ make test-http       # sqllogictest over a local HTTP server
 make lint            # vgi-lint metadata-quality gate
 
 make freeze-schemas                        # re-snapshot Overture schemas
-make freeze-schemas RELEASE=2026-04-23.0   # ...for a specific release
+make freeze-schemas RELEASE=2026-11-18.0   # ...for a specific release
 
 make deploy          # Docker -> Fly.io
 make cf-deploy       # Cloudflare Workers
@@ -234,12 +296,15 @@ after roughly 60 days.
 
 See [CLAUDE.md](./CLAUDE.md) for the architecture, the native-delegation mechanism, and the
 differences from the Python worker.
-
-## License
-
-MIT (worker). Map data © Overture Maps Foundation, under the per-theme open licenses
-(CDLA-Permissive 2.0 for most themes, ODbL for transportation).
-
 ## Executed notebook
 
 [How confidence changes a bounded place population](notebooks/README.md) demonstrates native catalog delegation, a recorded geographic subset, and a separate confidence-threshold experiment with a portable worker launch.
+
+## Authorship & License
+
+Written by [Query.Farm](https://query.farm). Released under the [MIT License](LICENSE).
+
+Map data © Overture Maps Foundation, under the per-theme open licenses (CDLA-Permissive 2.0 for
+most themes, ODbL for transportation).
+
+Copyright 2026 Query Farm LLC - https://query.farm
