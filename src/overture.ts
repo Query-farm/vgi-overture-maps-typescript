@@ -9,7 +9,7 @@
 // Overture publishes monthly and retains only ~60 days of releases, so bump
 // DEFAULT_OVERTURE_RELEASE periodically (or set OVERTURE_RELEASE) to avoid
 // pointing at a retired release.
-export const DEFAULT_OVERTURE_RELEASE = "2026-10-21.0";
+export const DEFAULT_OVERTURE_RELEASE = "2026-11-18.0";
 
 // `process` doesn't exist on workerd (Cloudflare); read env defensively so the
 // same module loads on Bun/Node and the edge alike.

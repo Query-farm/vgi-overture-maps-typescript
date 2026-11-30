@@ -81,7 +81,8 @@ const BBOX_NOTE_MD =
 const SPATIAL_NOTE_MD =
   "`geometry` is typed `GEOMETRY('OGC:CRS84')` (lon/lat WKB under the hood). " +
   "`bbox` filtering needs no extension, but to *operate* on geometry run " +
-  "`LOAD spatial;` once per session, then use DuckDB spatial functions: " +
+  "`LOAD spatial; SET geometry_always_xy = true;` once per session so " +
+  "spheroid calculations use Overture's longitude/latitude order. Then use DuckDB spatial functions: " +
   "`ST_Simplify(geometry, 0.0001)` to drop vertices before rendering/export " +
   "(tolerance is in degrees ~ 11 m at the equator), `ST_Area(geometry)` / " +
   "`ST_Length(geometry)` / `ST_Centroid(geometry)`, and " +
@@ -97,7 +98,8 @@ const BBOX_NOTE_LLM =
 
 const SPATIAL_NOTE_LLM =
   "geometry is GEOMETRY('OGC:CRS84'); dot-access nested cols (names.primary, " +
-  "bbox.xmin). For geometry ops run LOAD spatial; then ST_Simplify(geometry,tol) " +
+  "bbox.xmin). For geometry ops run LOAD spatial; SET geometry_always_xy = true; " +
+  "for longitude/latitude order, then ST_Simplify(geometry,tol) " +
   "to reduce vertices, ST_Area/ST_Length/ST_Centroid, ST_AsGeoJSON/ST_AsText to " +
   "export (wrap in ST_GeomFromWKB(geometry) first if it came back as `BLOB`).";
 
@@ -401,6 +403,7 @@ export const CATALOG_TAGS: Record<string, string> = {
     "GeoParquet on public S3 (s3://overturemaps-us-west-2, region us-west-2)",
   // Attribution / provenance / support (vgi-lint VGI160, VGI004, VGI009).
   "vgi.title": "Overture Maps",
+  "vgi.subtitle": "Explore buildings, places, roads, and administrative boundaries within any region.",
   "vgi.author": "Query Farm LLC (https://query.farm)",
   "vgi.copyright":
     "Map data © Overture Maps Foundation; worker © Query Farm LLC",
@@ -427,15 +430,14 @@ export const CATALOG_TAGS: Record<string, string> = {
     "addresses",
     "openstreetmap",
   ),
-  // At least one guaranteed-runnable, metadata-only example (vgi-lint VGI509):
-  // no S3 / spatial / bbox dependency, so it executes the moment the worker is
-  // attached.
+  // Exercise native scan delegation with a bounded public-data query.
+  // No credentials or spatial extension are needed.
   "vgi.executable_examples": JSON.stringify([
     {
-      description: "List the Overture theme schemas exposed by this catalog",
+      description: "Read one place in central Amsterdam",
       sql:
-        "SELECT schema_name FROM duckdb_schemas() " +
-        "WHERE database_name = 'overture' ORDER BY schema_name",
+        "SELECT id, names.primary AS name FROM overture.places.place " +
+        `WHERE ${AMS_BBOX} LIMIT 1`,
     },
   ]),
   "vgi.doc_md":
@@ -870,7 +872,7 @@ export const TABLE_TAGS: Record<string, Record<string, string>> = {
           "ORDER BY count(*) DESC",
       ],
       [
-        "Total road length in metres by class (run LOAD spatial; first)",
+        "Total road length in metres by class (run LOAD spatial; SET geometry_always_xy = true; first)",
         "SELECT class, round(sum(ST_Length_Spheroid(geometry))) AS metres " +
           `FROM overture.transportation.segment WHERE ${AMS_BBOX} ` +
           "AND subtype = 'road' GROUP BY class ORDER BY metres DESC",
@@ -971,7 +973,7 @@ export const TABLE_TAGS: Record<string, Record<string, string>> = {
           `WHERE ${AMS_BBOX} GROUP BY class ORDER BY count(*) DESC`,
       ],
       [
-        "Largest water polygons by area in m2 (run LOAD spatial; first)",
+        "Largest water polygons by area in m2 (run LOAD spatial; SET geometry_always_xy = true; first)",
         "SELECT class, names.primary AS name, " +
           "ST_Area_Spheroid(geometry) AS area_m2 " +
           `FROM overture.base.water WHERE ${AMS_BBOX} ` +
@@ -1015,7 +1017,7 @@ export const TABLE_TAGS: Record<string, Record<string, string>> = {
           `WHERE ${AMS_BBOX} GROUP BY subtype ORDER BY count(*) DESC`,
       ],
       [
-        "Total area per land-use subtype in m2 (run LOAD spatial; first)",
+        "Total area per land-use subtype in m2 (run LOAD spatial; SET geometry_always_xy = true; first)",
         "SELECT subtype, round(sum(ST_Area_Spheroid(geometry))) AS area_m2 " +
           `FROM overture.base.land_use WHERE ${AMS_BBOX} ` +
           "GROUP BY subtype ORDER BY area_m2 DESC",
@@ -1146,7 +1148,7 @@ const SCHEMA_TITLES: Record<string, string> = {
   base: "Base Map Layers",
   buildings: "Building Footprints & Parts",
   divisions: "Administrative Divisions",
-  places: "Places (Points of Interest)",
+  places: "Points of Interest",
   transportation: "Transportation Network",
   gers: "GERS Identity & Provenance",
   main: "Generic Readers",
@@ -1213,7 +1215,7 @@ const TABLE_TITLES: Record<string, string> = {
   land_use: "Human Land Use",
   water: "Water Features",
   building: "Building Footprints",
-  building_part: "Building Parts (3D)",
+  building_part: "Building Parts",
   division: "Division Label Points",
   division_area: "Division Areas",
   division_boundary: "Division Boundaries",

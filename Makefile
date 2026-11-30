@@ -89,9 +89,11 @@ serve:
 	VGI_SIGNING_KEY=$${VGI_SIGNING_KEY:-dev} bun run src/bin/serve.ts
 
 # Metadata-quality gate — the same linter CI runs, against the live stdio worker.
+# GLOBAL lets the linter's parallel cursors inherit the longitude/latitude order.
 lint:
 	$(VGI_LINT) lint "bun run $(CURDIR)/src/bin/worker.ts" \
 		--fail-on info --execute --spatial \
+		--setup-sql 'SET GLOBAL geometry_always_xy = true' \
 		--agent-tasks-file $(CURDIR)/vgi-agent-tests.yaml
 
 # ---------------------------------------------------------------------------

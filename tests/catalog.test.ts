@@ -507,14 +507,18 @@ describe("metadata tags", () => {
     expect(new Set(tasks.map((t) => t.name)).size).toBe(tasks.length);
   });
 
-  test("the metadata-only executable example needs no S3 or bbox", () => {
+  test("the executable example reads places with a bounded scan", () => {
     const examples = JSON.parse(
       overtureCatalog.tags!["vgi.executable_examples"]!,
     ) as Array<{
       sql: string;
     }>;
     expect(examples.length).toBeGreaterThan(0);
-    for (const { sql } of examples) expect(sql).not.toContain("bbox");
+    for (const { sql } of examples) {
+      expect(sql).toContain("FROM overture.places.place");
+      expect(sql).toContain(AMS_BBOX);
+      expect(sql).toContain("LIMIT 1");
+    }
   });
 });
 
